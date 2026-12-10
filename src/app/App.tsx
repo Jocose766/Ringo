@@ -7,9 +7,9 @@ export function App() {
   const setIntensity = useStudioStore(s => s.setIntensity)
   return (
     <main className="workspace">
-      <header><strong>RINGO</strong><span>Phase 0 / WebGL smoke test</span></header>
+      <header><strong>RINGO</strong><span>Phase 0 / Intel Mac preview</span></header>
       <section className="viewport">
-        <Canvas shadows dpr={[1, 1.5]} camera={{ position: [4, 3, 5], fov: 45 }}
+        <Canvas shadows dpr={1} frameloop="demand" camera={{ position: [4, 3, 5], fov: 45 }}
           fallback={<p>WebGL 2 is unavailable on this device.</p>}>
           <StudioScene />
         </Canvas>
