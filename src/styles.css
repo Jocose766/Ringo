@@ -1,0 +1,9 @@
+@import "tailwindcss";
+:root { color: #e5e7eb; background: #17191e; font-family: system-ui, sans-serif; }
+body { margin: 0; }
+.workspace { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: 100dvh; }
+header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1rem 1.5rem; border-bottom: 1px solid #444; }
+header span, small { color: #a6a9b2; }
+.viewport { min-height: 0; position: relative; }
+aside { display: grid; gap: .5rem; padding: 1rem 1.5rem; border-top: 1px solid #444; }
+input { max-width: 24rem; }
