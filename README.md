@@ -2,6 +2,10 @@
 
 A virtual photography studio and lighting simulator. This is the Phase 0 development foundation, not a finished lighting simulator or a full Direct Light source import.
 
+## Product scope
+
+Personal-use, local-first lighting simulator targeting the owner's 2018 Intel MacBook Air running macOS Sonoma 14. Prioritize responsive WebGL 2 previews, photography-oriented controls and local project files. No app-store release, monetization, accounts, cloud backend or cross-platform packaging requirement. Runtime should work offline after dependencies and local assets are installed.
+
 ## Development
 
 Prerequisites: Git, Node.js 22.13+ (22.x), npm, and a WebGL 2-capable browser. On macOS, use the native x64 Node build on Intel Macs. No Rust, GPU compute SDK, or backend is required for this stage.
