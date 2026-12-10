@@ -1,6 +1,6 @@
 # Ringo
 
-A virtual photography studio and lighting simulator. This is the Phase 0 development foundation, not a finished lighting simulator or a full Direct Light source import.
+A virtual photography studio and lighting simulator. Phase 1 is an interactive, lightweight studio prototype inspired by photographic lighting previsualization workflows. It is not calibrated photometry or a full Direct Light source import.
 
 ## Product scope
 
@@ -17,7 +17,7 @@ npm ci
 npm run dev
 ```
 
-Open the local URL printed by Vite. Rotate the smoke-test scene with the mouse and adjust the test light intensity. This is a functional check only, not calibrated photometry.
+Open the local URL printed by Vite. Choose a lighting preset, add/select lights, edit position, intensity, CCT and modifier, switch between orbit/camera/top views, and save or reopen a local JSON project. A procedural mannequin avoids external assets. See [prototype notes](docs/prototype.md) for limitations and manual tests.
 
 ```bash
 npm run typecheck
