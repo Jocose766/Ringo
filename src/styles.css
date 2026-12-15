@@ -831,6 +831,9 @@ footer button {
   color: #9298a4;
   user-select: text;
 }
+.help small a {
+  color: var(--accent);
+}
 .output,
 .compare img {
   display: block;

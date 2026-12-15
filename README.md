@@ -4,6 +4,10 @@
 
 [打开工作台](https://ringo-lighting-studio.autumncider128.chatgpt.site/) · [中文操作指南](docs/快速上手.md) · [版本发布](https://github.com/Jocose766/Ringo/releases)
 
+## 许可
+
+从 v1.0.1 起，Ringo 原创代码采用 [GNU GPL 第 3 版](LICENSE)（GPL-3.0-only）。分发修改后的程序时，请按该许可提供相应源代码并保留版权和许可声明。第三方库、头部扫描模型及纹理仍按[各自的许可](THIRD_PARTY_NOTICES.md)使用。
+
 ## 主要功能
 
 - 独立的三维影棚、相机实时预览和俯视灯位图，支持选中及拖动对象。
@@ -21,8 +25,11 @@ npm ci
 npm run dev
 npm run lint
 npm test
+npm audit --package-lock-only
 npm run portable
 ```
+
+GitHub Actions 在每次推送、提交合并请求和每周一检查锁文件中的依赖安全告警。
 
 最后一条命令会先运行 TypeScript 检查，再生成普通网页 dist/index.html 和内联全部资源的 dist/Ringo.html。打包时的体积提示来自 Three.js、模型与图片内联。不要单独移动 dist/index.html。使用单文件版请复制 dist/Ringo.html。
 

@@ -1,4 +1,5 @@
 import { useRef, useState, useEffect, type ReactNode } from 'react'
+import { version } from '../../package.json'
 import {
   Aperture,
   Box,
@@ -795,7 +796,12 @@ export function App() {
                   本地近似预演，不提供实测照度。仅计算前 4 盏有效灯的阴影，其余灯仍会照明。快门仅作用于环境光及常亮灯。
                 </p>
                 <small>
-                  Ringo 1.0 · Lee Perry-Smith head by Infinite-Realities, CC BY 3.0 · Three.js / Lucide
+                  Ringo {version} · GPL-3.0-only ·{' '}
+                  <a href={`https://github.com/Jocose766/Ringo/tree/v${version}`} target="_blank" rel="noopener noreferrer">
+                    源码与许可
+                  </a>
+                  <br />
+                  Lee Perry-Smith head by Infinite-Realities, CC BY 3.0 · Three.js / Lucide
                 </small>
               </div>
             )}
