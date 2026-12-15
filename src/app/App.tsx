@@ -220,7 +220,7 @@ function Library() {
           <Plus />
           添加灯具
         </button>
-        <h4>拍摄对象</h4>
+        <h4>对象控制</h4>
         {s.people.map((a) => row(a.id, a.name, <UserRound />, a.visible))}
         {s.objects.map((o) => row(o.id, o.name, <Box />, o.visible))}
         {row('camera', '相机', <Video />)}
