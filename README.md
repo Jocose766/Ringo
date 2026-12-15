@@ -33,7 +33,7 @@ npm run portable
 - src/domain 负责场景、曝光、测光和方案校验，src/state 管理历史和本地保存。
 - src/scene 使用一个按需渲染的 Three.js WebGL 上下文，分别生成摄影和编辑视图。
 - src/app 负责面板、拖动地图、打印和快照。scripts/portable.mjs 将构建结果和许可合并成一个文件。
-- [第三方说明](THIRD_PARTY_NOTICES.md) 包含扫描头模来源和依赖许可。Ringo 独立实现，不包含 elixxier 的程序或模型。
+- [第三方说明](THIRD_PARTY_NOTICES.md) 包含扫描头模来源和依赖许可。
 - [初始开发记录](docs/development.md) 和 [0.1 原型记录](docs/prototype.md) 仅描述历史版本。
 
 ## Sites 网站发布

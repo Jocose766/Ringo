@@ -1,6 +1,6 @@
 # Third-party notices
 
-Direct Light dependency configuration and lockfile (adapted): https://github.com/oukeming64-tech/direct-light
+## [Dependency configuration and lockfile](https://github.com/oukeming64-tech/direct-light)
 
 MIT License
 
@@ -32,7 +32,7 @@ under Creative Commons Attribution 3.0 (https://creativecommons.org/licenses/by/
 Source: https://github.com/mrdoob/three.js/tree/dev/examples/models/gltf/LeePerrySmith
 (LeePerrySmith.glb and Map-COL.jpg). Adjustments include scaling, shaping the
 lower neck to fit the clothing, and new materials/lighting for the preset renders.
-Preset images were rendered in Ringo. No elixxier program files or assets are used.
+Preset images were rendered in Ringo.
 
 ## Runtime
 
