@@ -7,13 +7,6 @@
 - GitHub Actions runs clean-install, lint and build/typecheck on Linux.
 - Tauri CLI and upstream-compatible tooling are retained in the dependency baseline; native Rust/Tauri projects are intentionally not initialized.
 
-## Product constraints
-- Personal use only; no monetization, distribution pipeline, cloud services, login or database.
-- Primary target: 2018 Intel MacBook Air, macOS Sonoma 14. Actual RAM and GPU performance have not yet been measured.
-- Browser-based localhost application is the default. Native packaging is optional only if the owner later needs it.
-- Use locally stored assets and project data; no network dependency at runtime. Asset licenses still need review.
-- Prioritize lighting placement, shadow direction, light ratios, camera framing and practical studio workflow over photorealistic output.
-
 ## Hardware
 Recommended for Phase 0: 8 GB RAM or more, a WebGL 2-capable browser, and roughly 3 GB free space as planning allowance for dependencies and build outputs. For older Intel integrated GPUs use low viewport resolution and minimal geometry. These are planning estimates, not measured requirements. The smoke scene uses DPR 1, on-demand rendering and 512-pixel shadow maps. Real-time path tracing and photometric calibration are outside Phase 0.
 

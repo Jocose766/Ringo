@@ -1,6 +1,10 @@
-# Ringo · 个人摄影布光工作台
+# Ringo · 摄影布光工作台
 
-Ringo 是面向个人离线使用的摄影布光预演工具。目标平台为 2018 Intel MacBook Air、macOS Sonoma 14 和 WebGL 2 浏览器。双击打包好的 Ringo.html 即可使用。[中文操作指南](docs/快速上手.md) 包含首次布光、快捷键、保护本地文件和模拟限制。
+在三维影棚中摆放灯具、调整机位，实时查看光影变化。拍下快照对比不同方案，或导出灯位图用于现场布光。
+
+[打开工作台](https://ringo-lighting-studio.autumncider128.chatgpt.site/) · [中文操作指南](docs/快速上手.md) · [版本发布](https://github.com/Jocose766/Ringo/releases)
+
+## 主要功能
 
 - 独立的三维影棚、相机实时预览和俯视灯位图，支持选中及拖动对象。
 - 8 套灯组预设，8 种控光附件，色片、投影图案、单灯和相对直射量估算。
