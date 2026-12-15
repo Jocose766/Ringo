@@ -1,4 +1,5 @@
 import {
+  ACTOR_SCALE_LIMITS,
   camera,
   clamp,
   lamp,
@@ -63,7 +64,7 @@ function parseScene(raw: unknown, old = false): Scene {
         read(person(), v, {
           ...pos,
           pose: Object.keys(poses),
-          scale: [0.65, 1.25],
+          scale: ACTOR_SCALE_LIMITS,
           turn: [-75, 75],
           nod: [-35, 35],
           lean: [-30, 30],

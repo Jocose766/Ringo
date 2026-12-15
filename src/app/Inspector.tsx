@@ -2,13 +2,16 @@ import { useState } from 'react'
 import { ChevronDown, SlidersHorizontal, Trash2, Copy } from 'lucide-react'
 import { studio } from '../state/studio'
 import {
+  ACTOR_SCALE_LIMITS,
   aim,
   clamp,
+  heightMeters,
   patterns,
   mods,
   types,
   poses,
   ratios,
+  scaleForHeight,
   sensors,
   MAX_LIGHTS,
   modifierSize,
@@ -274,7 +277,16 @@ export function Inspector() {
         {person && (
           <>
             {select('姿势', 'pose', poses)}
-            {slider('身高比例', 'scale', 0.65, 1.25, 0.01, '×')}
+            <Scale
+              key={id + 'scale'}
+              label="身高"
+              value={heightMeters(person.scale)}
+              min={heightMeters(ACTOR_SCALE_LIMITS[0])}
+              max={heightMeters(ACTOR_SCALE_LIMITS[1])}
+              step={0.01}
+              unit="m"
+              change={(meters) => edit('scale', scaleForHeight(meters))}
+            />
             {angle('转头', 'turn', 75)}
             {angle('抬低头', 'nod', 35)}
             {angle('侧倾', 'lean', 30)}

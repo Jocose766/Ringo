@@ -1,7 +1,24 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { parseProject } from '../src/domain/io.ts'
-import { lamp, project, exposure, world, lens, aim, prop, recipes } from '../src/domain/project.ts'
+import {
+  lamp, project, exposure, world, lens, aim, prop, recipes, heightMeters, scaleForHeight,
+} from '../src/domain/project.ts'
+test('人物身高按米调整，旧工程和快照保留原始缩放值', () => {
+  const p = project()
+  assert.equal(heightMeters(p.scene.people[0].scale), 1.77)
+  for (let cm = 115; cm <= 221; cm++) {
+    assert.equal(heightMeters(scaleForHeight(cm / 100)), cm / 100)
+  }
+  const saved = project().scene
+  saved.people[0].scale = 0.9
+  p.shots.push({ label: '旧快照', thumb: 'data:image/jpeg;base64,/9j/', star: false, scene: saved })
+  p.scene.people[0].scale = scaleForHeight(1.75)
+  const restored = parseProject(JSON.parse(JSON.stringify(p)))
+  assert.equal(heightMeters(restored.scene.people[0].scale), 1.75)
+  assert.equal(restored.shots[0].scene.people[0].scale, 0.9)
+  assert.equal(heightMeters(restored.shots[0].scene.people[0].scale), 1.59)
+})
 test('旧版布光文件迁移', () => {
   const p = parseProject({
     version: 1,

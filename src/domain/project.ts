@@ -121,6 +121,14 @@ export const recipes = [
     ],
   },
 ]
+// Neutral model from floor to crown, rounded to the nearest centimetre.
+// Keep scale in projects and snapshots so existing scenes render unchanged.
+const STANDING_HEIGHT_M = 1.77
+export const ACTOR_SCALE_LIMITS: [number, number] = [0.65, 1.25]
+export const heightMeters = (scale: number) => Math.round(scale * STANDING_HEIGHT_M * 100) / 100
+export const scaleForHeight = (meters: number) =>
+  clamp(Math.round(meters * 100) / 100 / STANDING_HEIGHT_M, ...ACTOR_SCALE_LIMITS)
+
 export const person = (x = 0) => ({
   id: uid(),
   name: '人物',
