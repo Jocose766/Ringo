@@ -1,0 +1,278 @@
+import { polar, kelvinToHex } from './optics.ts'
+export const mods = {
+  octa: '八角柔光箱',
+  softbox: '方形柔光箱',
+  strip: '条形柔光箱',
+  dish: '雷达罩',
+  hard: '标准罩',
+  snoot: '束光筒',
+  umbrella: '柔光伞',
+  panel: 'LED 面板',
+}
+export const types = { flash: '影室闪光灯', speed: '热靴闪光灯', continuous: '常亮灯' }
+export const poses = {
+  neutral: '自然站立',
+  portrait: '侧身人像',
+  hips: '双手叉腰',
+  stride: '前后跨步',
+  bust: '肖像雕塑',
+}
+export const props = {
+  box: '方台',
+  stool: '圆凳',
+  flag: '遮光板',
+  bounce: '反光板',
+  ball: '材质球',
+  wall: '布景墙',
+}
+export const ratios = ['3:2', '4:3', '1:1', '4:5', '2:3', '16:9', '9:16', '2.39:1']
+export const sensors = { 全画幅: 36, 'APS-C': 23.6, 'M4/3': 17.3, 中画幅: 44 }
+export const uid = () =>
+  Array.from(crypto.getRandomValues(new Uint8Array(8)), (v) => v.toString(16).padStart(2, '0')).join('')
+export const clamp = (x: number, min: number, max: number) => Math.max(min, Math.min(max, x))
+export const rad = (x: number) => (x * Math.PI) / 180
+export const ratio = (s: string) => {
+  const [x, y] = s.split(':').map(Number)
+  return x / y
+}
+export const MAX_LIGHTS = 8,
+  MAX_SHOTS = 16
+export type Modifier = keyof typeof mods
+export function lamp(
+  name = '新灯具',
+  azimuth = 25,
+  intensity = 30,
+  modifier: Modifier = 'softbox',
+  temperature = 5500,
+  gel = '#ffffff',
+  height = 2.15,
+  distance = 1.85,
+) {
+  return {
+    id: uid(),
+    name,
+    azimuth,
+    intensity,
+    modifier,
+    temperature,
+    gel,
+    height,
+    distance,
+    kind: 'flash' as keyof typeof types,
+    enabled: true,
+    stand: true,
+    lock: true,
+    pan: 0,
+    tilt: 0,
+    roll: 0,
+    size: 1,
+    gobo: '无',
+    grid: false,
+    target: 1.52,
+  }
+}
+export type Light = ReturnType<typeof lamp>
+export const recipes = [
+  {
+    name: '经典三点',
+    build: () => [
+      lamp('主光', -46, 43, 'octa', 4900, '#fff4e5', 2.28, 1.85),
+      lamp('补光', 55, 11, 'softbox', 7200, '#c2ddff', 1.8, 2.1),
+      lamp('轮廓光', 166, 68, 'strip', 6500, '#a4dbff', 2.03, 1.6),
+    ],
+  },
+  { name: '伦勃朗光', build: () => [lamp('主光', -55, 48, 'softbox', 4300, '#ffffff', 2.52, 1.72)] },
+  {
+    name: '蝴蝶光',
+    build: () => [
+      lamp('顶前主光', 0, 66, 'dish', 5200, '#ffffff', 2.85, 1.4),
+      lamp('下方补光', 0, 5, 'softbox', 5700, '#ffffff', 0.64, 1.12),
+    ],
+  },
+  {
+    name: '双色霓虹',
+    build: () => [
+      lamp('冰蓝', -65, 53, 'strip', 6500, '#31caff', 1.9, 1.36),
+      lamp('洋红', 74, 56, 'strip', 4900, '#ff236e', 1.86, 1.4),
+      lamp('发光', -145, 26, 'dish', 7000, '#7755ff', 2.4, 1.3),
+    ],
+  },
+  { name: '分割光', build: () => [lamp('侧主光', 90, 42, 'hard', 6100, '#f0ffff', 1.73, 1.6)] },
+  {
+    name: '金色逆光',
+    build: () => [
+      lamp('暖逆光', -130, 80, 'octa', 3000, '#ffb458', 2.32, 1.32),
+      lamp('面光', 34, 12, 'softbox', 4600, '#ffffff', 1.8, 2),
+    ],
+  },
+  {
+    name: '高调柔光',
+    build: () => [
+      lamp('左柔光', -34, 54, 'umbrella', 5900),
+      lamp('右柔光', 48, 35, 'octa', 5600),
+      { ...lamp('背景光', 168, 115, 'softbox', 5800, '#ffffff', 1.5, 1.5), lock: false, pan: 180, tilt: 0 },
+    ],
+  },
+  {
+    name: '双侧轮廓',
+    build: () => [
+      lamp('左轮廓', -125, 56, 'strip', 4200, '#ffa458', 1.86, 1.65),
+      lamp('右轮廓', 125, 58, 'strip', 6800, '#70caff', 1.86, 1.65),
+    ],
+  },
+]
+export const person = (x = 0) => ({
+  id: uid(),
+  name: '人物',
+  x,
+  z: 0,
+  yaw: 0,
+  turn: -10,
+  nod: 0,
+  lean: 0,
+  pose: 'neutral' as keyof typeof poses,
+  skin: '#e0c6ad',
+  fabric: '#303845',
+  scale: 1,
+  texture: false,
+  armL: 0,
+  armR: 0,
+  elbowL: 0,
+  elbowR: 0,
+  visible: true,
+})
+export const prop = (kind: keyof typeof props) => ({
+  id: uid(),
+  name: props[kind],
+  kind,
+  x: 1,
+  z: 0,
+  y: 0,
+  yaw: kind === 'bounce' ? -55 : 0,
+  w: kind === 'wall' ? 2.6 : kind === 'stool' ? 0.42 : 0.9,
+  h: kind === 'wall' ? 2.7 : kind === 'flag' || kind === 'bounce' ? 1.85 : 0.52,
+  d: ['flag', 'bounce', 'wall'].includes(kind) ? 0.045 : 0.65,
+  color: kind === 'flag' ? '#141519' : kind === 'bounce' ? '#ffffff' : '#978679',
+  shine: 0.3,
+  visible: true,
+})
+export type Actor = ReturnType<typeof person>
+export type Prop = ReturnType<typeof prop>
+export const camera = () => ({
+  focal: 105,
+  distance: 2.16,
+  height: 1.58,
+  azimuth: 0,
+  aim: 1.53,
+  offset: 0,
+  ratio: '4:5',
+  sensor: '全画幅' as keyof typeof sensors,
+  aperture: 5.6,
+  iso: 100,
+  shutter: 125,
+  wb: 5500,
+  ev: 0,
+  nd: 0,
+  focus: 2.05,
+  dof: false,
+  autoFocus: true,
+})
+export type CameraData = ReturnType<typeof camera>
+export const room = () => ({
+  width: 8,
+  length: 9,
+  height: 4,
+  wall: '#596573',
+  floor: '#676e76',
+  ceiling: '#d2d2d2',
+  ambient: 0.18,
+  style: '无缝纸',
+  walls: false,
+})
+export const scene = () => ({
+  camera: camera(),
+  room: room(),
+  people: [person()],
+  lights: recipes[0].build(),
+  objects: [] as Prop[],
+  preset: 0,
+})
+export type Scene = ReturnType<typeof scene>
+export type Shot = { label: string; thumb: string; star: boolean; scene: Scene }
+export const project = () => ({ version: 2, name: '人像布光练习', scene: scene(), shots: [] as Shot[] })
+export type Project = ReturnType<typeof project>
+export const anchor = (s: Scene) => s.people[0]
+export function world(s: Scene, o: Light | CameraData) {
+  const [x, y, z] = polar(o.azimuth, o.distance, o.height)
+  return [x + anchor(s).x, y, z + anchor(s).z] as const
+}
+export function lens(c: CameraData) {
+  const a = ratio(c.ratio),
+    height = sensors[c.sensor] / Math.max(a, 1)
+  return { a, fov: (2 * Math.atan(height / (2 * c.focal)) * 180) / Math.PI, height }
+}
+export function exposure(c: CameraData, constant: boolean) {
+  return (((5.6 / c.aperture) ** 2 * c.iso) / 100) * 2 ** (c.ev - c.nd) * (constant ? 125 / c.shutter : 1)
+}
+export function aim(l: Light) {
+  return {
+    pan: l.azimuth + 180 + (l.lock ? 0 : l.pan),
+    tilt: l.lock ? (Math.atan2(l.target - l.height, l.distance) * 180) / Math.PI : l.tilt,
+  }
+}
+export function angle(deg: number) {
+  return ((deg + 540) % 360) - 180
+}
+export function modifierSize(l: Light) {
+  const w =
+    {
+      octa: 0.94,
+      softbox: 0.76,
+      strip: 0.32,
+      hard: 0.21,
+      dish: 0.54,
+      snoot: 0.12,
+      panel: 0.8,
+      umbrella: 1.04,
+    }[l.modifier] * l.size
+  return [w, l.modifier === 'strip' ? 1.1 * l.size : l.modifier === 'panel' ? w * 0.65 : w]
+}
+
+export const patterns = ['无', '百叶窗', '窗格', '圆点', '窄缝']
+export function beam(l: Light, c: CameraData) {
+  const spread = {
+    octa: 0.91,
+    softbox: 0.86,
+    strip: 0.66,
+    hard: 0.5,
+    dish: 0.61,
+    snoot: 0.175,
+    panel: 0.94,
+    umbrella: 1.12,
+  }[l.modifier]
+  const power =
+    l.intensity * exposure(c, l.kind === 'continuous') * (l.kind === 'speed' ? 0.48 : 1) * (l.grid ? 0.76 : 1)
+  return {
+    intensity: power * 0.29,
+    angle: spread * (l.grid ? 0.61 : 1),
+    penumbra: Math.min(0.96, modifierSize(l)[0] * 0.7 + 0.24),
+  }
+}
+// Relative direct illumination on a virtual probe facing each emitter.
+export function meter(l: Light, s: Scene) {
+  const { intensity, angle, penumbra } = beam(l, s.camera)
+  const dy = 1.64 * anchor(s).scale - l.height,
+    d = Math.hypot(dy, l.distance),
+    b = rad(aim(l).tilt)
+  const cosine = (l.distance * Math.cos(rad(l.lock ? 0 : l.pan)) * Math.cos(b) + dy * Math.sin(b)) / d
+  const t = clamp((cosine - Math.cos(angle)) / (Math.cos(angle * (1 - penumbra)) - Math.cos(angle)), 0, 1)
+  const linear = (hex: string, i: number) => {
+    const channel = parseInt(hex.slice(1 + 2 * i, 3 + 2 * i), 16) / 255
+    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4
+  }
+  const y = [0.2126, 0.7152, 0.0722].reduce(
+    (sum, k, i) => sum + k * linear(kelvinToHex(l.temperature), i) * linear(l.gel, i),
+    0,
+  )
+  return l.enabled ? (intensity * t * t * (3 - 2 * t) * y) / (d * d) : 0
+}

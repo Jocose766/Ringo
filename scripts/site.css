@@ -1,0 +1,17 @@
+@media screen {
+ body { display:grid; }
+ #root,.resources { grid-area: 1/1; }
+ .resources { display:flex; align-self:end; justify-self:center; align-items:center; gap:20px; height:26px; }
+ .resources a { color:#cdd2d9; font-size:12px; text-decoration:none; font-weight:500; }
+ .resources a:first-child { color:#ff9969; }
+ .resources a:hover { text-decoration:underline; }
+ .resources a:focus-visible { outline:1px solid #ff8251; }
+ @media(max-height:780px) { .resources {height:23px} }
+ @media(max-width:899px) {
+   body {display:block}
+   #root {overflow:auto}
+   .workspace {height:calc(100dvh - 38px)}
+   .resources {height:38px;justify-content:center;justify-self:stretch;background:#191b1f}
+ }
+}
+@media print { .resources {display:none} }

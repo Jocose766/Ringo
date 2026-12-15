@@ -24,3 +24,16 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
+
+## Portrait asset
+
+Lee Perry-Smith head scan and diffuse texture by Infinite-Realities, distributed
+under Creative Commons Attribution 3.0 (https://creativecommons.org/licenses/by/3.0/).
+Source: https://github.com/mrdoob/three.js/tree/dev/examples/models/gltf/LeePerrySmith
+(LeePerrySmith.glb and Map-COL.jpg). Adjustments include scaling, shaping the
+lower neck to fit the clothing, and new materials/lighting for the preset renders.
+Preset images were rendered in Ringo. No elixxier program files or assets are used.
+
+## Runtime
+
+The portable HTML contains the MIT/ISC notices of its JavaScript components.

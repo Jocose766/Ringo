@@ -1,31 +1,39 @@
-# Ringo
+# Ringo · 个人摄影布光工作台
 
-A virtual photography studio and lighting simulator. Phase 1 is an interactive, lightweight studio prototype inspired by photographic lighting previsualization workflows. It is not calibrated photometry or a full Direct Light source import.
+Ringo 是面向个人离线使用的摄影布光预演工具。目标平台为 2018 Intel MacBook Air、macOS Sonoma 14 和 WebGL 2 浏览器。双击打包好的 Ringo.html 即可使用。[中文操作指南](docs/快速上手.md) 包含首次布光、快捷键、保护本地文件和模拟限制。
 
-## Product scope
+- 独立的三维影棚、相机实时预览和俯视灯位图，支持选中及拖动对象。
+- 8 套灯组预设，8 种控光附件，色片、投影图案、单灯和相对直射量估算。
+- 可编辑人物、服饰与姿势，影棚尺寸、背景、地面及道具。
+- 传感器、焦距、光圈、快门、ISO、白平衡、ND、曝光补偿、深度图景深与 RGB 直方图。
+- 方案 JSON、自动保存、撤销重做、快照对照、JPG 导出和 A4 灯位图打印。
 
-Personal-use, local-first lighting simulator targeting the owner's 2018 Intel MacBook Air running macOS Sonoma 14. Prioritize responsive WebGL 2 previews, photography-oriented controls and local project files. No app-store release, monetization, accounts, cloud backend or cross-platform packaging requirement. Runtime should work offline after dependencies and local assets are installed.
+## 开发和验证
 
-## Development
+使用 Node 22.13+（22.x）、npm。初次开发安装依赖需要网络。成品不依赖服务器、外部 CDN 或账号。
 
-Prerequisites: Git, Node.js 22.13+ (22.x), npm, and a WebGL 2-capable browser. On macOS, use the native x64 Node build on Intel Macs. No Rust, GPU compute SDK, or backend is required for this stage.
-
-```bash
-nvm install 22
-nvm use
+```sh
 npm ci
 npm run dev
-```
-
-Open the local URL printed by Vite. Choose a lighting preset, add/select lights, edit position, intensity, CCT and modifier, switch between orbit/camera/top views, and save or reopen a local JSON project. A procedural mannequin avoids external assets. See [prototype notes](docs/prototype.md) for limitations and manual tests.
-
-```bash
-npm run typecheck
 npm run lint
-npm run build
-npm run preview
+npm test
+npm run portable
 ```
 
-CI checks a clean install, type checking, lint and production build. Browser/GPU performance must be validated separately.
+最后一条命令会先运行 TypeScript 检查，再生成普通网页 dist/index.html 和内联全部资源的 dist/Ringo.html。打包时的体积提示来自 Three.js、模型与图片内联。不要单独移动 dist/index.html。使用单文件版请复制 dist/Ringo.html。
 
-See [development environment](docs/development.md) for the dependency baseline and roadmap. The dependency manifest and lockfile are adapted from Direct Light; upstream MIT notice is in [third-party notices](THIRD_PARTY_NOTICES.md). No upstream application code or model assets are included.
+已安装 Python Playwright 和 Chromium 时，可运行 `python tests/offline.py`。测试将单文件 HTML 送入断网浏览器的本地测试地址，并检查有没有额外网络请求。它不覆盖 Mac 的 Finder、Safari、本机文件权限或 Intel GPU 的帧率。
+
+## 代码
+
+- src/domain 负责场景、曝光、测光和方案校验，src/state 管理历史和本地保存。
+- src/scene 使用一个按需渲染的 Three.js WebGL 上下文，分别生成摄影和编辑视图。
+- src/app 负责面板、拖动地图、打印和快照。scripts/portable.mjs 将构建结果和许可合并成一个文件。
+- [第三方说明](THIRD_PARTY_NOTICES.md) 包含扫描头模来源和依赖许可。Ringo 独立实现，不包含 elixxier 的程序或模型。
+- [初始开发记录](docs/development.md) 和 [0.1 原型记录](docs/prototype.md) 仅描述历史版本。
+
+## Sites 网站发布
+
+构建根目录为 Ringo 仓库根目录。使用 Node 22 在此运行 `npm ci` 和 `npm run site`。后者生成网页、离线版、示例工程和使用指南。站点 ID 和发布目录由根目录的 `.openai/hosting.json` 指定。发布包仅包含该配置文件和 `dist/`。不要把 Git 工作目录作为静态网页目录。
+
+Sites 使用独立的托管 Git 仓库。发布时将 Ringo 根目录的源码树同步到该仓库，再保存版本并部署。GitHub 推送本身不会自动发布网站。在线工作台使用每个浏览器自己的本地存储，站点不保存访客的项目。

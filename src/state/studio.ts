@@ -1,58 +1,209 @@
 import { create } from 'zustand'
+import {
+  project,
+  recipes,
+  uid,
+  angle,
+  clamp,
+  anchor,
+  type Scene,
+  type Project,
+  type Shot,
+} from '../domain/project'
+import { parseProject } from '../domain/io'
+export type View = 'orbit' | 'top' | 'camera'
+export const key = 'ringo.studio.2'
+let warn = ''
+function restore() {
+  try {
+    const data = localStorage.getItem(key)
+    if (data) return parseProject(JSON.parse(data))
+  } catch {
+    warn = '未能恢复上次工作区，请手动打开方案'
+  }
+  return project()
+}
+const initial = restore()
+const first = (s: Scene) => s.lights[0]?.id || 'camera'
+type Entry = { p: Project; sel: string }
+type State = {
+  p: Project
+  sel: string
+  solo: string
+  view: View
+  grid: boolean
+  quality: '省电' | '标准' | '精细'
+  guides: boolean
+  ready: boolean
+  notice: string
+  saved: boolean
+  prev: Entry[]
+  next: Entry[]
+  edit: (p: Partial<Project>, group?: string) => void
+  patch: (id: string, values: object, group?: string) => void
+  load: (p: Project) => void
+  undo: (redo?: boolean) => void
+  select: (id: string) => void
+  move: (id: string, x: number, z: number) => void
+  insert: (key: 'lights' | 'objects' | 'people', item: Scene['lights' | 'objects' | 'people'][number]) => void
+  remove: (id: string) => void
+  apply: (index: number) => void
+  shots: (shots: Shot[]) => void
+}
+let last = '',
+  time = 0,
+  timer = 0
+export const studio = create<State>((set, get) => ({
+  p: initial,
+  sel: first(initial.scene),
+  solo: '',
+  view: 'orbit',
+  grid: true,
+  quality: '标准',
+  guides: false,
+  ready: false,
+  notice: warn,
+  saved: !warn,
+  prev: [],
+  next: [],
+  edit: (delta, group = '') => {
+    const { p, prev } = get(),
+      now = Date.now(),
+      join = group && last === group && now - time < 600
+    set({
+      p: { ...p, ...delta },
+      prev: join ? prev : [...prev.slice(-59), { p, sel: get().sel }],
+      next: [],
+      saved: false,
+    })
+    time = now
+    last = group
+  },
+  patch: (id, values, group) => {
+    const {
+      p: { scene: s },
+      edit,
+    } = get()
+    const update = <T extends { id: string }>(arr: T[]) =>
+      arr.map((o) => (o.id === id ? { ...o, ...values } : o))
+    const delta =
+      id === 'camera'
+        ? { camera: { ...s.camera, ...values } }
+        : id === 'room'
+          ? { room: { ...s.room, ...values } }
+          : s.lights.some((o) => o.id === id)
+            ? { lights: update(s.lights), preset: -1 }
+            : s.people.some((o) => o.id === id)
+              ? { people: update(s.people) }
+              : { objects: update(s.objects) }
+    edit({ scene: { ...s, ...delta } }, group)
+  },
+  load: (p) => {
+    get().edit(p)
+    set({ sel: first(p.scene), solo: '' })
+  },
+  undo: (redo = false) => {
+    const { prev, next, p, sel } = get(),
+      target = (redo ? next : prev).at(-1)
+    if (!target) return
 
-export type Modifier = 'hard' | 'softbox' | 'strip' | 'dish'
-export type View = 'orbit' | 'camera' | 'top'
-export type Pose = 'neutral' | 'portrait'
-export type Light = { id: string; name: string; enabled: boolean; azimuth: number; distance: number; height: number; intensity: number; temperature: number; modifier: Modifier }
-export type CameraSettings = { focal: number; distance: number; height: number; azimuth: number }
-export type Project = { version: 1; lights: Light[]; camera: CameraSettings; backdrop: string; pose: Pose }
-export const MAX_LIGHTS = 6
-export const modifierLabels: Record<Modifier, string> = { hard: '硬光', softbox: '柔光箱', strip: '条形柔光箱', dish: '雷达罩' }
-export const modifiers = Object.keys(modifierLabels) as Modifier[]
-export const defaultLight = (name: string, azimuth: number, intensity: number): Light => ({ id: crypto.randomUUID(), name, enabled: true, azimuth, distance: 2.5, height: 2.4, intensity, temperature: 5600, modifier: 'softbox' })
-export function preset(name: 'three' | 'rembrandt' | 'butterfly'): Light[] {
-  if (name === 'rembrandt') return [{ ...defaultLight('主光', 45, 45), height: 2.8 }]
-  if (name === 'butterfly') return [{ ...defaultLight('蝴蝶光', 0, 45), height: 3 }]
-  return [defaultLight('主光', 45, 45), { ...defaultLight('补光', -45, 16), height: 1.9 }, { ...defaultLight('轮廓光', 150, 32), modifier: 'strip' }]
-}
-export const defaultProject = (): Project => ({ version: 1, lights: preset('three'), camera: { focal: 50, distance: 4, height: 1.6, azimuth: 0 }, backdrop: '#b9b9b9', pose: 'neutral' })
-const record = (v: unknown): Record<string, unknown> => {
-  if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error('无效的项目数据')
-  return v as Record<string, unknown>
-}
-const num = (v: unknown, min: number, max: number): number => {
-  if (typeof v !== 'number' || !Number.isFinite(v)) throw new Error('参数不是有效数字')
-  return Math.max(min, Math.min(max, v))
-}
-export function parseProject(value: unknown): Project {
-  const p = record(value)
-  if (p.version !== 1 || !Array.isArray(p.lights) || p.lights.length > MAX_LIGHTS) throw new Error('不支持的项目版本或灯具数量')
-  const lights = p.lights.map((raw): Light => {
-    const l = record(raw)
-    if (typeof l.name !== 'string' || typeof l.enabled !== 'boolean' || !modifiers.includes(l.modifier as Modifier)) throw new Error('无效的灯具')
-    return { id: crypto.randomUUID(), name: l.name.slice(0, 40), enabled: l.enabled, azimuth: num(l.azimuth, -180, 180), distance: num(l.distance, .6, 6), height: num(l.height, .4, 4), intensity: num(l.intensity, 0, 150), temperature: num(l.temperature, 2700, 8500), modifier: l.modifier as Modifier }
-  })
-  const c = record(p.camera)
-  if (typeof p.backdrop !== 'string' || !/^#[0-9a-f]{6}$/i.test(p.backdrop) || (p.pose !== 'neutral' && p.pose !== 'portrait')) throw new Error('无效的场景设置')
-  return { version: 1, lights, camera: { focal: num(c.focal, 24, 135), distance: num(c.distance, 1.5, 8), height: num(c.height, .5, 3), azimuth: num(c.azimuth, -180, 180) }, backdrop: p.backdrop, pose: p.pose }
-}
-type StudioState = { project: Project; selected: string | null; view: View; select: (id: string | null) => void; setView: (v: View) => void; updateLight: (id: string, patch: Partial<Light>) => void; addLight: () => void; removeLight: (id: string) => void; setCamera: (patch: Partial<CameraSettings>) => void; setBackdrop: (v: string) => void; setPose: (p: Pose) => void; load: (p: Project) => void }
-const initial = defaultProject()
-export const useStudioStore = create<StudioState>(set => ({
-  project: initial, selected: initial.lights[0].id, view: 'orbit',
-  select: selected => set({ selected }), setView: view => set({ view }),
-  updateLight: (id, patch) => set(s => ({ project: { ...s.project, lights: s.project.lights.map(l => l.id === id ? { ...l, ...patch } : l) } })),
-  addLight: () => set(s => {
-    if (s.project.lights.length >= MAX_LIGHTS) return s
-    const light = defaultLight('灯具 ' + (s.project.lights.length + 1), 0, 30)
-    return { project: { ...s.project, lights: [...s.project.lights, light] }, selected: light.id }
-  }),
-  removeLight: id => set(s => {
-    const lights = s.project.lights.filter(l => l.id !== id)
-    return { project: { ...s.project, lights }, selected: s.selected === id ? lights[0]?.id ?? null : s.selected }
-  }),
-  setCamera: patch => set(s => ({ project: { ...s.project, camera: { ...s.project.camera, ...patch } } })),
-  setBackdrop: backdrop => set(s => ({ project: { ...s.project, backdrop } })),
-  setPose: pose => set(s => ({ project: { ...s.project, pose } })),
-  load: project => set({ project, selected: project.lights[0]?.id ?? null }),
+    last = ''
+    set({
+      ...target,
+      prev: redo ? [...prev, { p, sel }] : prev.slice(0, -1),
+      next: redo ? next.slice(0, -1) : [...next, { p, sel }],
+      solo: '',
+      saved: false,
+    })
+  },
+  select: (sel) => set({ sel }),
+  move: (id, x, z) => {
+    const {
+        patch,
+        p: { scene: s },
+      } = get(),
+      a = anchor(s)
+    const round = (n: number) => Math.round(n * 100) / 100
+    const relative = id === 'camera' || s.lights.some((l) => l.id === id)
+    patch(
+      id,
+      relative
+        ? {
+            azimuth: angle(Math.round((Math.atan2(x - a.x, z - a.z) * 180) / Math.PI)),
+            distance: clamp(
+              round(Math.hypot(x - a.x, z - a.z)),
+              id === 'camera' ? 0.5 : 0.4,
+              id === 'camera' ? 12 : 8,
+            ),
+          }
+        : { x: clamp(round(x), -6, 6), z: clamp(round(z), -6, 6) },
+      id + 'drag',
+    )
+  },
+  insert: (key, item) => {
+    const {
+      p: { scene: s },
+      edit,
+    } = get()
+    const next = { ...item, id: uid() }
+    edit({ scene: { ...s, [key]: [...s[key], next], preset: key === 'lights' ? -1 : s.preset } })
+    set({ sel: next.id, solo: '' })
+  },
+  remove: (id) => {
+    const {
+      p: { scene: s },
+      edit,
+    } = get()
+    if (id === anchor(s).id || id === 'camera' || id === 'room') return
+    const keep = (o: { id: string }) => o.id !== id
+    const newer = {
+      ...s,
+      lights: s.lights.filter(keep),
+      people: s.people.filter(keep),
+      objects: s.objects.filter(keep),
+      preset: s.lights.some((o) => o.id === id) ? -1 : s.preset,
+    }
+    edit({ scene: newer })
+    set({ sel: first(newer), solo: '' })
+  },
+  apply: (index) => {
+    const {
+        p: { scene: s },
+        edit,
+      } = get(),
+      lights = recipes[index].build()
+    edit({ scene: { ...s, lights, preset: index } })
+    set({ sel: lights[0].id, solo: '' })
+  },
+  shots: (shots) => get().edit({ shots }),
 }))
+export function effective(s: Scene, solo: string) {
+  return solo ? { ...s, lights: s.lights.map((l) => ({ ...l, enabled: l.id === solo })) } : s
+}
+export function notify(notice: string) {
+  clearTimeout(timer)
+  studio.setState({ notice })
+  timer = window.setTimeout(() => studio.setState({ notice: '' }), 3000)
+}
+export function reset() {
+  studio.getState().load(project())
+}
+export function persist() {
+  try {
+    localStorage.setItem(key, JSON.stringify(studio.getState().p))
+    studio.setState({ saved: true })
+  } catch {
+    studio.setState({ saved: false })
+    notify('自动保存不可用，请手动保存方案')
+  }
+}
+let pending = 0
+studio.subscribe((s, old) => {
+  if (s.p !== old.p) {
+    clearTimeout(pending)
+    pending = window.setTimeout(persist, 400)
+  }
+})
+window.addEventListener('pagehide', () => {
+  if (!studio.getState().saved) persist()
+})
