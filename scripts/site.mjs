@@ -1,15 +1,23 @@
 // Keep web-only links and downloads separate from the standalone HTML.
-import { readFile, writeFile, copyFile, access } from 'node:fs/promises'
+import { readFile, writeFile, copyFile, access, mkdir } from 'node:fs/promises'
+import { marked } from 'marked'
 import { zipSync, unzipSync } from 'fflate'
 import { deepStrictEqual, strictEqual } from 'node:assert'
 
 const manifest = JSON.parse(await readFile('.openai/hosting.json', 'utf8'))
 strictEqual(manifest.static.directory, 'dist')
 const read = (name) => readFile('dist/' + name)
+// A BOM keeps the text fallback readable even without an HTTP charset.
+const guide = new TextDecoder('utf-8', { fatal: true }).decode(await readFile('docs/快速上手.md'))
+const guideText = Buffer.from('\uFEFF' + guide, 'utf8')
+const template = await readFile('scripts/guide.html', 'utf8')
+const guidePage = template.replace('<!-- guide -->', () => marked.parse(guide, { async: false }))
+await mkdir('dist/guide', { recursive: true })
+await writeFile('dist/guide/index.html', guidePage, 'utf8')
 const sources = {
   'Ringo/Ringo.html': await read('Ringo.html'),
   'Ringo/Portraits.ringo.json': await read('Portraits.ringo.json'),
-  'Ringo/使用指南.txt': await readFile('docs/快速上手.md'),
+  'Ringo/使用指南.txt': guideText,
 }
 const archive = zipSync(sources)
 const extracted = unzipSync(archive)
