@@ -32,7 +32,6 @@ type State = {
   solo: string
   view: View
   grid: boolean
-  quality: '省电' | '标准' | '精细'
   guides: boolean
   ready: boolean
   notice: string
@@ -59,7 +58,6 @@ export const studio = create<State>((set, get) => ({
   solo: '',
   view: 'orbit',
   grid: true,
-  quality: '标准',
   guides: false,
   ready: false,
   notice: warn,

@@ -159,7 +159,7 @@ export function createEngine(main: HTMLCanvasElement, live: HTMLCanvasElement, h
     for (const prop of s.objects) reuse(prop, items, (g) => furniture(g, prop))
     for (const key of cached.keys()) if (!retained.has(key)) cached.delete(key)
     items.add(new T.AmbientLight(0xffffff, s.room.ambient * exposure(s.camera, true)))
-    const max = st.quality === '精细' ? 4 : st.quality === '标准' ? 2 : 1
+    const maxShadowLights = 4
     let count = 0
     for (const l of s.lights) {
       fixture(tools, s, l, st.sel === l.id)
@@ -174,9 +174,9 @@ export function createEngine(main: HTMLCanvasElement, live: HTMLCanvasElement, h
       if (l.gobo !== '无') light.map = pattern(l)
       light.target = at(items, new T.Object3D())
       light.target.position.copy(light.position).add(vector(l))
-      light.castShadow = count++ < max
+      light.castShadow = count++ < maxShadowLights
       if (light.castShadow) {
-        const size = st.quality === '精细' ? 1024 : st.quality === '标准' ? 512 : 256
+        const size = 1024
         light.shadow.mapSize.set(size, size)
         light.shadow.camera.near = 0.08
         light.shadow.camera.far = 20
@@ -268,16 +268,8 @@ export function createEngine(main: HTMLCanvasElement, live: HTMLCanvasElement, h
     if (dirty) rebuild()
     const w = Math.max(1, main.clientWidth),
       h = Math.max(1, main.clientHeight)
-    const q = st.quality === '省电' ? 0.72 : 1
     if (renderPhoto || st.view === 'camera') {
-      const side =
-        st.view === 'camera'
-          ? Math.min(1650, Math.max(w, h) * 1.3)
-          : st.quality === '省电'
-            ? 300
-            : st.quality === '精细'
-              ? 850
-              : 540
+      const side = st.view === 'camera' ? Math.min(1650, Math.max(w, h) * 1.3) : 850
       photo(live, side)
       histogram(hist, live)
       renderPhoto = false
@@ -318,11 +310,9 @@ export function createEngine(main: HTMLCanvasElement, live: HTMLCanvasElement, h
         badge.style.left = (pos.x + 1) * 50 + '%'
         badge.style.top = (1 - pos.y) * 50 + '%'
       })
-      const width = Math.round(w * q),
-        height = Math.round(h * q)
-      resize(width, height)
+      resize(w, h)
       gl.render(space, st.view === 'top' ? top : editor)
-      copy(main, width, height)
+      copy(main, w, h)
     }
   }
   function schedule() {
@@ -382,12 +372,7 @@ export function createEngine(main: HTMLCanvasElement, live: HTMLCanvasElement, h
   main.addEventListener('lostpointercapture', up)
   controls.addEventListener('change', schedule)
   const unsub = studio.subscribe((s, last) => {
-    if (
-      s.p.scene !== last.p.scene ||
-      s.sel !== last.sel ||
-      s.solo !== last.solo ||
-      s.quality !== last.quality
-    )
+    if (s.p.scene !== last.p.scene || s.sel !== last.sel || s.solo !== last.solo)
       dirty = renderPhoto = true
     if (s.view !== last.view) renderPhoto = true
     if (dirty || renderPhoto || s.grid !== last.grid) schedule()

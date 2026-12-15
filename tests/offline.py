@@ -30,7 +30,8 @@ with sync_playwright() as pw, TemporaryDirectory() as td:
     settle()
     print('offline start',errors,flush=True)
     expect(p.locator('.wait')).to_have_count(0)
-    p.wait_for_function("document.querySelector('.photo').width > 300")
+    expect(p.get_by_label('预览质量')).to_have_count(0)
+    p.wait_for_function("() => { const c = document.querySelector('.photo'); return Math.max(c.width, c.height) === 850 }")
     p.screenshot(path=dest/'Studio.png')
     assert p.locator('.tile img').count()==8
     p.locator('input[type=file]').set_input_files(str(url.with_name('Portraits.ringo.json')))
@@ -69,7 +70,6 @@ with sync_playwright() as pw, TemporaryDirectory() as td:
     p.pdf(path=dest/'Lighting.pdf',prefer_css_page_size=True,print_background=True)
     title('关闭')
     print('downloads ok',flush=True)
-    p.get_by_label('预览质量').select_option('省电')
     click('添加灯具')
     expect(p.locator('.solo')).to_have_count(4)
     title('撤销 ⌘Z')

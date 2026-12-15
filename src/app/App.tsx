@@ -40,7 +40,6 @@ import {
   LayoutGrid,
   History,
   Map,
-  Settings2,
   RectangleVertical,
   ArrowLeftRight,
   Gauge,
@@ -282,7 +281,7 @@ function Meter() {
 }
 export function App() {
   const st = studio(),
-    { p, view, grid, quality, ready, solo, guides } = st,
+    { p, view, grid, ready, solo, guides } = st,
     s = p.scene,
     c = s.camera
   const main = useRef<HTMLCanvasElement>(null),
@@ -510,19 +509,6 @@ export function App() {
                 <button title="重置视角 F" onClick={() => engine.current?.home()}>
                   <RotateCcw />
                 </button>
-                <label className="quality">
-                  <Settings2 />
-                  <select
-                    aria-label="预览质量"
-                    value={quality}
-                    onChange={(e) => studio.setState({ quality: e.target.value as typeof quality })}
-                  >
-                    {['省电', '标准', '精细'].map((q) => (
-                      <option key={q}>{q}</option>
-                    ))}
-                  </select>
-                  <ChevronDown />
-                </label>
               </div>
             </div>
             {solo && (
@@ -806,8 +792,7 @@ export function App() {
                 </p>
                 <h3>模拟范围</h3>
                 <p>
-                  本地近似预演，不提供实测照度。省电 / 标准 / 精细模式分别计算前 1 / 2 / 4
-                  盏有效灯的阴影。快门仅作用于环境光及常亮灯。
+                  本地近似预演，不提供实测照度。仅计算前 4 盏有效灯的阴影，其余灯仍会照明。快门仅作用于环境光及常亮灯。
                 </p>
                 <small>
                   Ringo 1.0 · Lee Perry-Smith head by Infinite-Realities, CC BY 3.0 · Three.js / Lucide

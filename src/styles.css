@@ -42,7 +42,6 @@ select {
   background: none;
 }
 button,
-.quality,
 select {
   border-radius: 6px;
   cursor: pointer;
@@ -64,8 +63,7 @@ button:disabled {
   opacity: 0.34;
   cursor: default;
 }
-button:not(:disabled):hover,
-.quality:hover {
+button:not(:disabled):hover {
   background: #ffffff10;
   color: white;
 }
@@ -117,7 +115,6 @@ footer,
 .actions,
 .toolrow,
 .seg,
-.quality,
 .object,
 .chips,
 .field,
@@ -375,19 +372,6 @@ h4 small,
 .current svg,
 .on {
   color: var(--accent);
-}
-.quality {
-  padding: 6px;
-  gap: 4px;
-}
-.quality select {
-  appearance: none;
-  padding: 0 15px 0 0;
-  font-size: 12px;
-}
-.quality svg:last-child {
-  margin-left: -18px;
-  pointer-events: none;
 }
 option {
   background: #292d33;
