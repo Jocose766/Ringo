@@ -1,12 +1,5 @@
 # Ringo Phase 1 — personal studio prototype
 
-## Reference workflows
-- set.a.light 3D: photography-oriented workspace, lens preview, light placement and scene parameters.
-- [Direct Light](https://github.com/oukeming64-tech/direct-light): studio scene, limited lights, selectable objects, multi-view editing and local scene exchange. Its public README explicitly describes approximate rather than calibrated rendering.
-- Catchlight and SimStudio: future references for metering and physical camera/light parameters.
-
-This prototype is independently implemented using the existing dependency baseline. No third-party application source or model files have been imported.
-
 ## Features
 Chinese dark workspace; procedural mannequin with two poses; six editable spotlights; four modifier presets (beam shape/penumbra/attenuation approximation); CCT tint; three starting light layouts; orbit, top and full-frame lens view; JSON save/open with schema checks. Light coordinates in metres; focal length in mm. Intensity is a preview value, not Ws or lux. The Rembrandt/butterfly presets are starting placements, not guarantees of exact facial patterns.
 

@@ -1,6 +1,6 @@
 # Third-party notices
 
-Direct Light dependency configuration and lockfile (adapted): https://github.com/oukeming64-tech/direct-light
+## [Dependency configuration and lockfile](https://github.com/oukeming64-tech/direct-light)
 
 MIT License
 

@@ -1,8 +1,5 @@
 # Codex instructions for Ringo
 
-## Product goal
-Build a personal-use, offline-first photography lighting previsualization tool for one primary machine: a 2018 Intel MacBook Air running macOS Sonoma 14. This is not a commercial product. Do not add accounts, telemetry, cloud sync, subscriptions, payments, app-store publishing, backend services, or cross-platform packaging unless the owner explicitly asks.
-
 ## Hardware-first engineering
 - Treat Intel integrated graphics, thermal limits, and likely 8 GB RAM as constraints; actual RAM/GPU must be confirmed by the owner.
 - Prefer a single WebGL 2 canvas, DPR 1, on-demand rendering, low-poly local assets, limited shadow casters, and progressive optional quality.
@@ -27,8 +24,8 @@ Build a personal-use, offline-first photography lighting previsualization tool f
 - Make all core controls usable without an internet connection after dependencies and assets are installed.
 - Prefer small modular changes and keep state/domain calculations outside large UI components.
 
-## Reference projects
-Use set.a.light 3D as a workflow reference and Direct Light as a lightweight implementation/interaction reference. Catchlight and SimStudio are references for later metering and physical light/camera calculations. Do not copy third-party source or assets without checking their specific licenses and retaining required notices. Ringo's current implementation is independently authored.
+## Third-party licenses
+Check the license for each third-party component or asset and retain required notices.
 
 ## Current state
 See docs/prototype.md. The current prototype includes a procedural mannequin, up to six spotlights, approximate modifier presets, CCT tint, three starting layouts, orbit/camera/top views, camera focal length and position controls, and validated JSON import/export. It is an early prototype, not yet a photometrically accurate simulator.

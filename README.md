@@ -1,10 +1,6 @@
 # Ringo
 
-A virtual photography studio and lighting simulator. Phase 1 is an interactive, lightweight studio prototype inspired by photographic lighting previsualization workflows. It is not calibrated photometry or a full Direct Light source import.
-
-## Product scope
-
-Personal-use, local-first lighting simulator targeting the owner's 2018 Intel MacBook Air running macOS Sonoma 14. Prioritize responsive WebGL 2 previews, photography-oriented controls and local project files. No app-store release, monetization, accounts, cloud backend or cross-platform packaging requirement. Runtime should work offline after dependencies and local assets are installed.
+A virtual photography studio for arranging lights, previewing a camera view and saving local projects. Light intensity is approximate.
 
 ## Development
 
@@ -28,4 +24,4 @@ npm run preview
 
 CI checks a clean install, type checking, lint and production build. Browser/GPU performance must be validated separately.
 
-See [development environment](docs/development.md) for the dependency baseline and roadmap. The dependency manifest and lockfile are adapted from Direct Light; upstream MIT notice is in [third-party notices](THIRD_PARTY_NOTICES.md). No upstream application code or model assets are included.
+See [development environment](docs/development.md) for the dependency baseline and roadmap. See [third-party notices](THIRD_PARTY_NOTICES.md) for dependency licenses.

@@ -4,9 +4,6 @@ Repository: https://github.com/Jocose766/Ringo
 Default branch: `main`  
 Latest feature commit at handoff: `f12cb19` — `feat: implement lightweight photography studio prototype`
 
-## Product direction
-Personal-only, local/offline photography lighting simulator for a 2018 Intel MacBook Air running macOS Sonoma 14. The goal is a practical virtual portrait studio, not a commercial release. Avoid accounts, cloud services, backend, monetization, app-store packaging, and heavy renderers.
-
 ## Existing prototype
 - Chinese dark desktop workspace.
 - Procedural low-poly mannequin with two simple poses.
