@@ -34,6 +34,6 @@ npm run portable
 
 ## Sites 网站发布
 
-构建根目录为 Ringo 仓库根目录。使用 Node 22 在此运行 `npm ci` 和 `npm run site`。后者生成网页、离线版、示例工程和使用指南。站点 ID 和发布目录由根目录的 `.openai/hosting.json` 指定。发布包仅包含该配置文件和 `dist/`。不要把 Git 工作目录作为静态网页目录。
+构建根目录为 Ringo 仓库根目录。使用 Node 22 在此运行 `npm ci` 和 `npm run site`。后者只生成在线工作台、使用指南和许可信息。独立的离线包由 `npm run portable` 生成，不包含在站点中。站点 ID 和发布目录由根目录的 `.openai/hosting.json` 指定。发布包仅包含该配置文件和 `dist/`。不要把 Git 工作目录作为静态网页目录。
 
 Sites 使用独立的托管 Git 仓库。发布时将 Ringo 根目录的源码树同步到该仓库，再保存版本并部署。GitHub 推送本身不会自动发布网站。在线工作台使用每个浏览器自己的本地存储，站点不保存访客的项目。

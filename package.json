@@ -13,9 +13,9 @@
     "lint": "eslint .",
     "build": "npm run typecheck && vite build",
     "preview": "vite preview",
-    "portable": "npm run build && node scripts/portable.mjs && node --experimental-strip-types scripts/examples.mjs",
+    "portable": "npm run build && node scripts/portable.mjs && node --experimental-strip-types scripts/examples.mjs && node scripts/offline-zip.mjs",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
-    "site": "npm run portable && node scripts/site.mjs"
+    "site": "npm run build && node scripts/site.mjs"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.7",
