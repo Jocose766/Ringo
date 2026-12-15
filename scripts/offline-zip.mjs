@@ -1,3 +1,4 @@
+import { Buffer } from 'node:buffer'
 import { readFile, writeFile } from 'node:fs/promises'
 import { zipSync, unzipSync } from 'fflate'
 import { deepStrictEqual } from 'node:assert'

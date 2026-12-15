@@ -1,5 +1,6 @@
 // Keep web-only links separate from the standalone HTML.
 import { readFile, writeFile, copyFile, access, mkdir } from 'node:fs/promises'
+import { TextDecoder } from 'node:util'
 import { marked } from 'marked'
 import { notices } from './notices.mjs'
 import { strictEqual } from 'node:assert'
