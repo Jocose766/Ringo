@@ -1,14 +1,17 @@
 import { useRef } from 'react'
-import { aim, world, rad, anchor, mods, types, modifierSize, type Scene } from '../domain/project'
+import { aim, world, rad, anchor, frameAtTarget, lens, mods, types, modifierSize, type Scene } from '../domain/project'
 import { studio } from '../state/studio'
 export function Plan({ s, print = false }: { s: Scene; print?: boolean }) {
   const sel = studio((x) => x.sel),
     drag = useRef('')
   const a = anchor(s),
-    cam = world(s, s.camera)
+    cam = world(s, s.camera),
+    { left, right } = frameAtTarget(s)
   const coords = [
     ...s.lights.map((l) => world(s, l)),
     cam,
+    [left[0], 0, left[1]],
+    [right[0], 0, right[1]],
     ...[...s.people, ...s.objects].map((o) => [o.x, 0, o.z]),
   ]
   const r =
@@ -59,7 +62,7 @@ export function Plan({ s, print = false }: { s: Scene; print?: boolean }) {
         strokeWidth=".035"
       />
       <path
-        d={`M${cam[0]} ${cam[2]}L${a.x - 0.52 + s.camera.offset} ${a.z}h1.04Z`}
+        d={`M${cam[0]} ${cam[2]}L${left.join(' ')}L${right.join(' ')}Z`}
         fill={blue}
         opacity=".13"
       />
@@ -87,7 +90,8 @@ export function Plan({ s, print = false }: { s: Scene; print?: boolean }) {
         ))}
       {s.lights.map((l, i) => {
         const [x, , z] = world(s, l),
-          b = rad(aim(l).pan),
+          { pan } = aim(l, s),
+          b = rad(pan),
           col = sel === l.id && !print ? orange : ink
         return (
           <g key={l.id} opacity={l.enabled ? 1 : 0.38}>
@@ -100,7 +104,7 @@ export function Plan({ s, print = false }: { s: Scene; print?: boolean }) {
               strokeWidth=".029"
             />
             <g {...bind(l.id)} transform={`translate(${x} ${z})`}>
-              <g transform={`rotate(${-aim(l).pan})`}>
+              <g transform={`rotate(${-pan})`}>
                 <path d="M-.16 -.08L-.35 .18H.35L.16 -.08Z" fill={col} />
                 <rect x="-.36" width=".72" y=".2" height=".055" fill={orange} />
               </g>
@@ -139,6 +143,7 @@ export function Plan({ s, print = false }: { s: Scene; print?: boolean }) {
 }
 export function Diagram({ s, name }: { s: Scene; name: string }) {
   const c = s.camera,
+    { width, height } = lens(c),
     r = s.room
   return (
     <div className="paper">
@@ -149,7 +154,7 @@ export function Diagram({ s, name }: { s: Scene; name: string }) {
       <Plan s={s} print />
       <p>
         相机 {c.sensor} {c.ratio} {c.focal} mm ƒ/{c.aperture} 1/{c.shutter} s ISO {c.iso} {c.wb} K ND {c.nd}{' '}
-        EV {c.ev}
+        EV {c.ev} · 有效画幅 {width.toFixed(2)} × {height.toFixed(2)} mm
       </p>
       <p>
         机位{' '}
@@ -199,8 +204,9 @@ export function Diagram({ s, name }: { s: Scene; name: string }) {
                   {l.distance} / {l.height}
                 </td>
                 <td>
-                  {l.azimuth}° / {aim(l).tilt.toFixed(0)}° / {l.roll}°<br />
+                  {l.azimuth}° / {aim(l, s).tilt.toFixed(0)}° / {l.roll}°<br />
                   水平偏转 {l.lock ? 0 : l.pan}°
+                  {l.lock && l.followFace && ' · 跟随面部'}
                 </td>
                 <td>
                   {l.intensity} / {l.temperature}

@@ -57,7 +57,8 @@ function read<T extends Row>(defaults: T, v: unknown, rules: Rules, legacy = fal
 }
 const pos: Rules = { x: [-6, 6], z: [-6, 6], yaw: [-180, 180] }
 function parseScene(raw: unknown, old = false): Scene {
-  const s = row(raw)
+  const s = row(raw),
+    cam = row(s.camera)
   const people = old
     ? [person()]
     : list(s.people, 4).map((v) =>
@@ -91,7 +92,7 @@ function parseScene(raw: unknown, old = false): Scene {
         )
       return read(
         lamp(),
-        v,
+        { followFace: false, ...row(v) },
         {
           azimuth: [-180, 180],
           height: [0.25, 5],
@@ -137,7 +138,11 @@ function parseScene(raw: unknown, old = false): Scene {
     ),
     camera: read(
       camera(),
-      old ? { ...row(s.camera), ratio: '3:2', aim: 1.15 } : s.camera,
+      {
+        ...cam,
+        ...(old && { aim: 1.15 }),
+        ratio: cam.ratio === '4:5' ? '2:3' : old ? '3:2' : cam.ratio,
+      },
       {
         azimuth: [-180, 180],
         distance: [0.5, 12],

@@ -2,6 +2,7 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from shutil import which
+from base64 import b64encode
 import json
 import sys
 from playwright.sync_api import sync_playwright, expect
@@ -32,6 +33,8 @@ with sync_playwright() as pw, TemporaryDirectory() as td:
     expect(p.locator('.wait')).to_have_count(0)
     expect(p.get_by_label('预览质量')).to_have_count(0)
     p.wait_for_function("() => { const c = document.querySelector('.photo'); return Math.max(c.width, c.height) === 850 }")
+    assert p.locator('.photo').evaluate('c=>[c.width,c.height]') == [567,850]
+    assert p.locator('.tile img').evaluate_all('imgs => imgs.every(i => i.naturalWidth * 3 === i.naturalHeight * 2 && i.naturalWidth > 0)')
     p.screenshot(path=dest/'Studio.png')
     assert p.locator('.tile img').count()==8
     p.locator('input[type=file]').set_input_files(str(url.with_name('Portraits.ringo.json')))
@@ -48,6 +51,12 @@ with sync_playwright() as pw, TemporaryDirectory() as td:
     print('sample recovered',errors,flush=True)
     title('新建项目')
     click('确认新建')
+    settle()
+    p.get_by_label('跟随面部参考点').check()
+    expect(p.locator('.field output')).to_have_text('1.64 m')
+    expect(p.get_by_label('目标高度数值')).to_have_count(0)
+    p.get_by_label('跟随面部参考点').uncheck()
+    expect(p.get_by_label('目标高度数值')).to_have_value('1.52')
     settle()
     photo=shot()
     assert len(photo)>50000
@@ -66,7 +75,13 @@ with sync_playwright() as pw, TemporaryDirectory() as td:
     print('A/B ok',flush=True)
     save('Portrait.jpg',lambda:(click('导出照片'),click('下载 JPG')))
     assert (dest/'Portrait.jpg').stat().st_size>25000
+    jpg = b64encode((dest/'Portrait.jpg').read_bytes()).decode()
+    assert p.evaluate("""async data => {
+        const image = await createImageBitmap(new Blob([Uint8Array.from(atob(data), c=>c.charCodeAt(0))]))
+        return [image.width, image.height]
+    }""",jpg) == [1280,1920]
     click('灯位图')
+    expect(p.locator('.paper')).to_contain_text('有效画幅 24.00 × 36.00 mm')
     p.pdf(path=dest/'Lighting.pdf',prefer_css_page_size=True,print_background=True)
     title('关闭')
     print('downloads ok',flush=True)
@@ -109,10 +124,26 @@ with sync_playwright() as pw, TemporaryDirectory() as td:
     assert shot()!=before
     title('相机取景')
     title('编辑相机参数')
+    expect(p.get_by_label('比例',exact=True)).to_have_value('2:3')
+    expect(p.get_by_label('比例',exact=True).locator('option[value="4:5"]')).to_have_count(0)
     p.get_by_label('比例',exact=True).select_option('16:9')
     p.get_by_label('浅景深预演').check()
     settle()
     p.screenshot(path=dest/'Camera.png')
     print('plan drag, lens, DOF ok',errors,flush=True)
+    expect(p.locator('.local')).to_have_text('本地已保存')
+    raw = '{"version":99,"name":"原始数据"}'
+    p.evaluate("v => localStorage.setItem('ringo.studio.2', v)",raw)
+    p.reload()
+    expect(p.get_by_role('alert')).to_contain_text('已暂停自动保存')
+    p.get_by_label('项目名称').fill('恢复测试')
+    save('Original.ringo.json',lambda:click('下载原始存档'))
+    assert (dest/'Original.ringo.json').read_text() == raw
+    click('另存新项目并开启自动保存')
+    expect(p.get_by_role('alert')).to_have_count(0)
+    p.reload()
+    expect(p.get_by_label('项目名称')).to_have_value('恢复测试')
+    assert p.evaluate("localStorage.getItem('ringo.studio.2')") == raw
+    print('protected recovery ok',errors,flush=True)
     b.close()
     assert not errors

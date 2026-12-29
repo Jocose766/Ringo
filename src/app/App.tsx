@@ -48,7 +48,7 @@ import {
   Keyboard,
   MousePointer2,
 } from 'lucide-react'
-import { studio, reset, effective, notify, type View } from '../state/studio'
+import { studio, reset, effective, notify, saveSeparateProject, type View } from '../state/studio'
 import {
   lamp,
   meter,
@@ -77,11 +77,14 @@ function file(name: string, url: string) {
   a.download = name
   a.click()
 }
+function downloadJson(name: string, data: string) {
+  const url = URL.createObjectURL(new Blob([data], { type: 'application/json' }))
+  file(name + '.ringo.json', url)
+  setTimeout(() => URL.revokeObjectURL(url), 2000)
+}
 function save() {
   const p = studio.getState().p
-  const url = URL.createObjectURL(new Blob([JSON.stringify(p)], { type: 'application/json' }))
-  file((p.name || 'Ringo') + '.ringo.json', url)
-  setTimeout(() => URL.revokeObjectURL(url), 2000)
+  downloadJson(p.name || 'Ringo', JSON.stringify(p))
 }
 function LightIcon({ l }: { l: Light }) {
   const Icon =
@@ -282,7 +285,8 @@ function Meter() {
 }
 export function App() {
   const st = studio(),
-    { p, view, grid, ready, solo, guides } = st,
+    { p, view, grid, ready, solo, guides, recovery } = st,
+    original = recovery?.raw,
     s = p.scene,
     c = s.camera
   const main = useRef<HTMLCanvasElement>(null),
@@ -423,7 +427,7 @@ export function App() {
         />
         <span className="local">
           {st.saved ? <Check /> : <CloudOff />}
-          {st.saved ? '本地已保存' : '未保存'}
+          {recovery ? '自动保存已暂停' : st.saved ? '本地已保存' : '未保存'}
         </span>
         <i />
         <button title="撤销 ⌘Z" disabled={!st.prev.length} onClick={() => st.undo()}>
@@ -468,6 +472,24 @@ export function App() {
           导出照片
         </button>
       </header>
+      {recovery && (
+        <div role="alert" className="recovery">
+          未能恢复上次工作区，已暂停自动保存。
+          {original == null ? (
+            '浏览器无法读取存档，请检查存储权限。'
+          ) : (
+            <button className="outline" onClick={() => downloadJson('Ringo-原始存档', original)}>
+              下载原始存档
+            </button>
+          )}
+          <button className="outline" onClick={save}>
+            下载当前方案
+          </button>
+          <button className="primary" onClick={saveSeparateProject}>
+            另存新项目并开启自动保存
+          </button>
+        </div>
+      )}
       <div className="body">
         <Library />
         <section className="center">
