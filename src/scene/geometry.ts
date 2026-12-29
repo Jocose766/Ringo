@@ -251,18 +251,14 @@ function tripod(g: T.Group, h: number) {
 export function lightColor(l: Light) {
   return new T.Color(kelvinToHex(l.temperature)).multiply(new T.Color(l.gel))
 }
-export function vector(l: Light) {
-  const { pan, tilt } = aim(l),
-    a = rad(pan),
-    b = rad(tilt)
-  return new T.Vector3(Math.sin(a) * Math.cos(b), Math.sin(b), Math.cos(a) * Math.cos(b))
-}
 export function fixture(g: T.Group, s: Scene, l: Light, active: boolean) {
   const o = group(g, ...world(s, l))
   o.userData.id = l.id
   if (l.stand) tripod(group(o, 0, -l.height), l.height)
-  const orient = group(o)
-  orient.lookAt(o.position.clone().add(vector(l)))
+  const orient = group(o),
+    { target, direction } = aim(l, s),
+    lookAt = new T.Vector3(...direction).add(o.position)
+  orient.lookAt(lookAt)
   const head = group(orient)
   head.rotation.z = rad(l.roll)
   const [w, h] = modifierSize(l),
@@ -309,7 +305,7 @@ export function fixture(g: T.Group, s: Scene, l: Light, active: boolean) {
     const line = new T.Line(
       new T.BufferGeometry().setFromPoints([
         new T.Vector3(0, 0, d),
-        new T.Vector3(0, 0, Math.hypot(l.distance, l.height - l.target)),
+        new T.Vector3(0, 0, Math.hypot(l.distance, l.height - target)),
       ]),
       new T.LineDashedMaterial({
         color: '#ff9a62',
@@ -324,6 +320,7 @@ export function fixture(g: T.Group, s: Scene, l: Light, active: boolean) {
     const ring = mesh(o, new T.RingGeometry(0.374, 0.388, 64), flat('#ff7742'), 0, 0.011 - l.height)
     ring.rotation.x = -Math.PI / 2
   }
+  return lookAt
 }
 export function cameraRig(g: T.Group, s: Scene) {
   const c = s.camera,

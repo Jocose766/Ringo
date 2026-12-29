@@ -9,21 +9,34 @@ import {
   type Scene,
   type Project,
   type Shot,
-} from '../domain/project'
-import { parseProject } from '../domain/io'
+} from '../domain/project.ts'
+import { parseProject } from '../domain/io.ts'
 export type View = 'orbit' | 'top' | 'camera'
 export const key = 'ringo.studio.2'
-let warn = ''
+const storageKey = (slot: number) => (slot === 0 ? key : key + '.new' + (slot === 1 ? '' : slot))
+let activeSlot = 0
+type Recovery = { raw: string | null }
 function restore() {
+  let raw: string | null = null
   try {
-    const data = localStorage.getItem(key)
-    if (data) return parseProject(JSON.parse(data))
+    // A new slot is created only after explicit recovery. Earlier slots stay untouched.
+    while (true) {
+      const next = localStorage.getItem(storageKey(activeSlot + 1))
+      if (next === null) break
+      activeSlot++
+      raw = next
+    }
+    if (!activeSlot) raw = localStorage.getItem(key)
   } catch {
-    warn = '未能恢复上次工作区，请手动打开方案'
+    return { p: project(), recovery: { raw: null } }
   }
-  return project()
+  try {
+    return { p: raw === null ? project() : parseProject(JSON.parse(raw)), recovery: null }
+  } catch {
+    return { p: project(), recovery: { raw } }
+  }
 }
-const initial = restore()
+const { p: initial, recovery } = restore()
 const first = (s: Scene) => s.lights[0]?.id || 'camera'
 type Entry = { p: Project; sel: string }
 type State = {
@@ -35,6 +48,7 @@ type State = {
   guides: boolean
   ready: boolean
   notice: string
+  recovery: Recovery | null
   saved: boolean
   prev: Entry[]
   next: Entry[]
@@ -60,8 +74,9 @@ export const studio = create<State>((set, get) => ({
   grid: true,
   guides: false,
   ready: false,
-  notice: warn,
-  saved: !warn,
+  notice: '',
+  recovery,
+  saved: !recovery,
   prev: [],
   next: [],
   edit: (delta, group = '') => {
@@ -186,22 +201,40 @@ export function notify(notice: string) {
 export function reset() {
   studio.getState().load(project())
 }
-export function persist() {
+export function saveSeparateProject() {
+  const { p, recovery } = studio.getState()
+  if (!recovery) return
   try {
-    localStorage.setItem(key, JSON.stringify(studio.getState().p))
+    const separateKey = storageKey(activeSlot + 1)
+    if (localStorage.getItem(separateKey) !== null) {
+      notify('另存位置已有项目，请下载当前方案')
+      return
+    }
+    localStorage.setItem(separateKey, JSON.stringify(p))
+    activeSlot++
+    studio.setState({ recovery: null, saved: true })
+    notify('已另存新项目并启用自动保存，原存档未改动')
+  } catch {
+    notify('无法另存到浏览器，请下载当前方案')
+  }
+}
+let pending = 0
+export function persist() {
+  clearTimeout(pending)
+  const { p, recovery, saved } = studio.getState()
+  if (recovery || saved) return
+  try {
+    localStorage.setItem(storageKey(activeSlot), JSON.stringify(p))
     studio.setState({ saved: true })
   } catch {
     studio.setState({ saved: false })
     notify('自动保存不可用，请手动保存方案')
   }
 }
-let pending = 0
 studio.subscribe((s, old) => {
-  if (s.p !== old.p) {
+  if (s.p !== old.p && !s.recovery) {
     clearTimeout(pending)
     pending = window.setTimeout(persist, 400)
   }
 })
-window.addEventListener('pagehide', () => {
-  if (!studio.getState().saved) persist()
-})
+window.addEventListener('pagehide', persist)

@@ -25,8 +25,14 @@ export const props = {
   ball: '材质球',
   wall: '布景墙',
 }
-export const ratios = ['3:2', '4:3', '1:1', '4:5', '2:3', '16:9', '9:16', '2.39:1']
-export const sensors = { 全画幅: 36, 'APS-C': 23.6, 'M4/3': 17.3, 中画幅: 44 }
+export const ratios = ['3:2', '4:3', '1:1', '2:3', '16:9', '9:16', '2.39:1']
+// Landscape dimensions in mm. Keep the nominal 3:2 aspect at the existing APS-C width.
+export const sensors = {
+  全画幅: { width: 36, height: 24 },
+  'APS-C': { width: 23.6, height: 23.6 * 2 / 3 },
+  'M4/3': { width: 17.3, height: 13 },
+  中画幅: { width: 44, height: 33 },
+}
 export const uid = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(8)), (v) => v.toString(16).padStart(2, '0')).join('')
 export const clamp = (x: number, min: number, max: number) => Math.max(min, Math.min(max, x))
@@ -69,6 +75,7 @@ export function lamp(
     gobo: '无',
     grid: false,
     target: 1.52,
+    followFace: false,
   }
 }
 export type Light = ReturnType<typeof lamp>
@@ -173,7 +180,7 @@ export const camera = () => ({
   azimuth: 0,
   aim: 1.53,
   offset: 0,
-  ratio: '4:5',
+  ratio: '2:3',
   sensor: '全画幅' as keyof typeof sensors,
   aperture: 5.6,
   iso: 100,
@@ -216,16 +223,41 @@ export function world(s: Scene, o: Light | CameraData) {
 }
 export function lens(c: CameraData) {
   const a = ratio(c.ratio),
-    height = sensors[c.sensor] / Math.max(a, 1)
-  return { a, fov: (2 * Math.atan(height / (2 * c.focal)) * 180) / Math.PI, height }
+    sensor = sensors[c.sensor],
+    w = a < 1 ? sensor.height : sensor.width,
+    h = a < 1 ? sensor.width : sensor.height,
+    height = Math.min(h, w / a),
+    width = Math.min(w, h * a)
+  return { a, width, height, fov: (2 * Math.atan(height / (2 * c.focal)) * 180) / Math.PI }
+}
+// Top-down projection of the horizontal frame at the camera's aim point.
+export function frameAtTarget(s: Scene) {
+  const c = s.camera,
+    [x, y, z] = world(s, c),
+    tx = anchor(s).x + c.offset,
+    tz = anchor(s).z,
+    dx = tx - x,
+    dz = tz - z,
+    distance = Math.hypot(dx, dz, c.aim - y),
+    half = (distance * lens(c).width) / (2 * c.focal),
+    bearing = Math.atan2(-dx, -dz),
+    right = Math.cos(bearing) * half,
+    back = -Math.sin(bearing) * half
+  return { left: [tx - right, tz - back], right: [tx + right, tz + back] }
 }
 export function exposure(c: CameraData, constant: boolean) {
   return (((5.6 / c.aperture) ** 2 * c.iso) / 100) * 2 ** (c.ev - c.nd) * (constant ? 125 / c.shutter : 1)
 }
-export function aim(l: Light) {
+export const faceHeight = (s: Scene) => 1.64 * anchor(s).scale
+export function aim(l: Light, s: Scene) {
+  const target = l.lock && l.followFace ? faceHeight(s) : l.target,
+    pan = l.azimuth + 180 + (l.lock ? 0 : l.pan),
+    tilt = l.lock ? (Math.atan2(target - l.height, l.distance) * 180) / Math.PI : l.tilt,
+    a = rad(pan),
+    b = rad(tilt)
   return {
-    pan: l.azimuth + 180 + (l.lock ? 0 : l.pan),
-    tilt: l.lock ? (Math.atan2(l.target - l.height, l.distance) * 180) / Math.PI : l.tilt,
+    target, pan, tilt,
+    direction: [Math.sin(a) * Math.cos(b), Math.sin(b), Math.cos(a) * Math.cos(b)] as const,
   }
 }
 export function angle(deg: number) {
@@ -269,18 +301,21 @@ export function beam(l: Light, c: CameraData) {
 // Relative direct illumination on a virtual probe facing each emitter.
 export function meter(l: Light, s: Scene) {
   const { intensity, angle, penumbra } = beam(l, s.camera)
-  const dy = 1.64 * anchor(s).scale - l.height,
-    d = Math.hypot(dy, l.distance),
-    b = rad(aim(l).tilt)
-  const cosine = (l.distance * Math.cos(rad(l.lock ? 0 : l.pan)) * Math.cos(b) + dy * Math.sin(b)) / d
+  const [x, y, z] = world(s, l),
+    dx = anchor(s).x - x,
+    dy = faceHeight(s) - y,
+    dz = anchor(s).z - z,
+    d = Math.hypot(dx, dy, dz),
+    [vx, vy, vz] = aim(l, s).direction
+  const cosine = (dx * vx + dy * vy + dz * vz) / d
   const t = clamp((cosine - Math.cos(angle)) / (Math.cos(angle * (1 - penumbra)) - Math.cos(angle)), 0, 1)
   const linear = (hex: string, i: number) => {
     const channel = parseInt(hex.slice(1 + 2 * i, 3 + 2 * i), 16) / 255
     return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4
   }
-  const y = [0.2126, 0.7152, 0.0722].reduce(
+  const luminance = [0.2126, 0.7152, 0.0722].reduce(
     (sum, k, i) => sum + k * linear(kelvinToHex(l.temperature), i) * linear(l.gel, i),
     0,
   )
-  return l.enabled ? (intensity * t * t * (3 - 2 * t) * y) / (d * d) : 0
+  return l.enabled ? (intensity * t * t * (3 - 2 * t) * luminance) / (d * d) : 0
 }

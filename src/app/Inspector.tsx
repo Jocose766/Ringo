@@ -157,11 +157,21 @@ export function Inspector() {
           <input
             type="checkbox"
             checked={light.lock}
-            onChange={() => patch(id, { lock: !light.lock, pan: 0, tilt: Math.round(aim(light).tilt) })}
+            onChange={() => patch(id, { lock: !light.lock, pan: 0, tilt: Math.round(aim(light, s).tilt) })}
           />
         </label>
         {light.lock ? (
-          m('目标高度', 'target', 0, 3)
+          <>
+            {toggle('跟随面部参考点', 'followFace')}
+            {light.followFace ? (
+              <div className="field">
+                <span>目标高度</span>
+                <output>{aim(light, s).target.toFixed(2)} m</output>
+              </div>
+            ) : (
+              m('目标高度', 'target', 0, 3)
+            )}
+          </>
         ) : (
           <>
             {angle('左右偏转', 'pan')}

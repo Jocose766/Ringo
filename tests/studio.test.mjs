@@ -3,7 +3,11 @@ import assert from 'node:assert/strict'
 import { parseProject } from '../src/domain/io.ts'
 import {
   lamp, project, exposure, world, lens, aim, prop, recipes, heightMeters, scaleForHeight,
+  ratios, sensors, frameAtTarget, meter, ACTOR_SCALE_LIMITS,
 } from '../src/domain/project.ts'
+function close(actual, expected) {
+  assert.ok(Math.abs(actual - expected) < 1e-9, `${actual} ≠ ${expected}`)
+}
 test('人物身高按米调整，旧工程和快照保留原始缩放值', () => {
   const p = project()
   assert.equal(heightMeters(p.scene.people[0].scale), 1.77)
@@ -64,6 +68,7 @@ test('拒绝非法项目、非有限值、超限数量和不安全的图片引�
     (p) => p.scene.lights.push(...Array.from({ length: 9 }, () => lamp())),
     (p) => (p.scene.people = []),
     (p) => (p.scene.camera.ratio = '0:0'),
+    (p) => (p.scene.lights[0].followFace = 'false'),
     (p) => (p.scene.room.ambient = Infinity),
     (p) => (p.scene.lights[0].gel = 'red'),
     (p) => (p.shots = [{ thumb: 'https://example.org', scene: p.scene }]),
@@ -97,13 +102,12 @@ test('全画幅视角、锚点偏移与独立瞄准', () => {
   const l = lamp('灯', 90)
   l.distance = 2
   assert.equal(world(s, l)[0], 4)
-  assert.ok(aim(l).tilt < 0)
+  assert.ok(aim(l, s).tilt < 0)
   l.lock = false
   l.tilt = 27
-  assert.equal(aim(l).tilt, 27)
+  assert.equal(aim(l, s).tilt, 27)
 })
-test('参考点的相对直射量随距离平方衰减，偏离光束则为零', async () => {
-  const { meter } = await import('../src/domain/project.ts')
+test('参考点的相对直射量随距离平方衰减，偏离光束则为零', () => {
   const s = project().scene,
     l = lamp()
   l.height = l.target = 1.64
@@ -114,4 +118,90 @@ test('参考点的相对直射量随距离平方衰减，偏离光束则为零',
   l.lock = false
   l.pan = 180
   assert.equal(meter(l, s), 0)
+})
+
+test('新项目与旧 4:5 方案、快照均为 2:3，旧灯保留固定高度', () => {
+  const p = project()
+  assert.equal(p.scene.camera.ratio, '2:3')
+  assert.deepEqual(ratios, ['3:2', '4:3', '1:1', '2:3', '16:9', '9:16', '2.39:1'])
+  p.scene.camera.ratio = '4:5'
+  p.scene.lights[0].target = 1.33
+  for (const light of p.scene.lights) delete light.followFace
+  p.shots.push({ label: '旧照', thumb: 'data:image/jpeg;base64,/9j/', star: true, scene: p.scene })
+  const parsed = parseProject(JSON.parse(JSON.stringify(p)))
+  for (const s of [parsed.scene, parsed.shots[0].scene]) {
+    assert.equal(s.camera.ratio, '2:3')
+    assert.equal(s.lights[0].followFace, false)
+    s.people[0].scale = 1.2
+    assert.equal(aim(s.lights[0], s).target, 1.33)
+  }
+  assert.equal(p.scene.camera.ratio, '4:5')
+})
+
+const dimensions = { 全画幅: [36, 24], 'APS-C': [23.6, 23.6 / 1.5], 'M4/3': [17.3, 13], 中画幅: [44, 33] }
+for (const sensor of Object.keys(sensors)) {
+  for (const ratio of ratios) {
+    test(`${sensor} · ${ratio} 取最大内接画幅，视角使用裁后高度`, () => {
+      const c = { ...project().scene.camera, focal: 50, sensor, ratio }
+      const [x, y] = ratio.split(':').map(Number)
+      const [w, h] = x < y ? [...dimensions[sensor]].reverse() : dimensions[sensor]
+      const { width, height, fov, a } = lens(c)
+      close(a, x / y)
+      close(width / height, a)
+      assert.ok(width <= w + 1e-9 && height <= h + 1e-9)
+      close(Math.max(width / w, height / h), 1)
+      close(Math.tan(fov * Math.PI / 360) * 2 * c.focal, height)
+    })
+  }
+}
+
+test('灯位图取景范围随画幅、焦距、机位方向、俯仰及横向偏移变化', () => {
+  const s = project().scene
+  Object.assign(s.camera, { focal: 50, distance: 4, height: 1, aim: 1 })
+  close(frameAtTarget(s).right[0], 4 * 12 / 50)
+  s.camera.ratio = '1:1'
+  close(frameAtTarget(s).right[0], 4 * 12 / 50)
+  Object.assign(s.camera, { ratio: '3:2', focal: 100, azimuth: 90, offset: 1, height: 2 })
+  Object.assign(s.people[0], { x: 2, z: -1 })
+  const { left, right } = frameAtTarget(s)
+  close(left[0], 3)
+  close(right[0], 3)
+  close(left[1], -1 + Math.sqrt(10) * 18 / 100)
+  close(right[1], -1 - Math.sqrt(10) * 18 / 100)
+})
+
+test('身高两端的面部跟随光轴与测光一致，关掉跟随后恢复手动高度', () => {
+  const s = project().scene
+  const l = lamp('窄束', -55, 40, 'snoot')
+  l.distance = 1
+  l.height = 1.52
+  for (const scale of ACTOR_SCALE_LIMITS) {
+    s.people[0].scale = scale
+    const y = 1.64 * scale
+    assert.equal(aim(l, s).tilt, 0)
+    assert.equal(meter(l, s), 0)
+    l.followFace = true
+    const { direction, target } = aim(l, s)
+    const distance = Math.hypot(l.distance, y - l.height)
+    close(target, y)
+    const hit = world(s, l).map((v, i) => v + direction[i] * distance)
+    close(hit[0], 0)
+    close(hit[1], y)
+    close(hit[2], 0)
+    assert.ok(meter(l, s) > 0)
+    close(meter(l, s), meter({ ...l, followFace: false, target: y }, s))
+    l.followFace = false
+    assert.equal(aim(l, s).target, 1.52)
+  }
+})
+
+test('未锁定的背景光保持水平偏转和俯仰，不随人物身高改变', () => {
+  const s = project().scene
+  const bg = recipes[6].build()[2]
+  assert.equal(bg.lock, false)
+  const before = aim(bg, s)
+  bg.followFace = true
+  s.people[0].scale = 0.65
+  assert.deepEqual(aim(bg, s), before)
+  assert.equal(meter(bg, s), 0)
 })

@@ -12,7 +12,6 @@ import {
   fixture,
   cameraRig,
   lightColor,
-  vector,
   roomMesh,
   model,
   furniture,
@@ -162,7 +161,7 @@ export function createEngine(main: HTMLCanvasElement, live: HTMLCanvasElement, h
     const maxShadowLights = 4
     let count = 0
     for (const l of s.lights) {
-      fixture(tools, s, l, st.sel === l.id)
+      const lookAt = fixture(tools, s, l, st.sel === l.id)
       if (!l.enabled || !l.intensity) continue
       const [w, h] = modifierSize(l)
       const { intensity, angle, penumbra } = beam(l, s.camera)
@@ -173,7 +172,7 @@ export function createEngine(main: HTMLCanvasElement, live: HTMLCanvasElement, h
       )
       if (l.gobo !== '无') light.map = pattern(l)
       light.target = at(items, new T.Object3D())
-      light.target.position.copy(light.position).add(vector(l))
+      light.target.position.copy(lookAt)
       light.castShadow = count++ < maxShadowLights
       if (light.castShadow) {
         const size = 1024
