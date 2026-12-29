@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { studio, effective } from '../state/studio'
-import { anchor, beam, clamp, exposure, lens, modifierSize, world, type Scene } from '../domain/project'
+import { anchor, beam, clamp, exposure, lens, lightingStates, modifierSize, world, type Scene } from '../domain/project'
 import { kelvinToHex } from '../domain/optics'
 import {
   assets,
@@ -158,11 +158,9 @@ export function createEngine(main: HTMLCanvasElement, live: HTMLCanvasElement, h
     for (const prop of s.objects) reuse(prop, items, (g) => furniture(g, prop))
     for (const key of cached.keys()) if (!retained.has(key)) cached.delete(key)
     items.add(new T.AmbientLight(0xffffff, s.room.ambient * exposure(s.camera, true)))
-    const maxShadowLights = 4
-    let count = 0
-    for (const l of s.lights) {
+    for (const { light: l, active, shadow } of lightingStates(s.lights)) {
       const lookAt = fixture(tools, s, l, st.sel === l.id)
-      if (!l.enabled || !l.intensity) continue
+      if (!active) continue
       const [w, h] = modifierSize(l)
       const { intensity, angle, penumbra } = beam(l, s.camera)
       const light = at(
@@ -173,7 +171,7 @@ export function createEngine(main: HTMLCanvasElement, live: HTMLCanvasElement, h
       if (l.gobo !== '无') light.map = pattern(l)
       light.target = at(items, new T.Object3D())
       light.target.position.copy(lookAt)
-      light.castShadow = count++ < maxShadowLights
+      light.castShadow = shadow
       if (light.castShadow) {
         const size = 1024
         light.shadow.mapSize.set(size, size)

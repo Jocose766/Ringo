@@ -3,9 +3,115 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from shutil import which
 from base64 import b64encode
+from subprocess import check_output
+import re
 import json
 import sys
 from playwright.sync_api import sync_playwright, expect
+
+def check_keyboard(p):
+    shots = p.locator('.tabs b')
+    checkbox = p.get_by_label('蜂巢', exact=True)
+    checkbox.press('Space')
+    expect(checkbox).to_be_checked()
+    checkbox.press('Space')
+    expect(checkbox).not_to_be_checked()
+    p.get_by_label('功率', exact=True).press('Space')
+    p.get_by_label('控光附件', exact=True).press('Space')
+    p.keyboard.press('Escape')
+    name = p.get_by_label('对象名称')
+    name.press('End')
+    name.press('Space')
+    expect(name).to_have_value('主光 ')
+    name.press('Backspace')
+    name.press('Delete')
+    expect(name).to_have_value('主光')
+    expect(p.locator('.solo')).to_have_count(3)
+    p.get_by_title('使用帮助', exact=True).click()
+    p.evaluate("document.activeElement.blur()")
+    p.keyboard.press('Space')
+    p.keyboard.press('Delete')
+    expect(p.locator('.solo')).to_have_count(3)
+    expect(shots).to_have_text('0')
+    p.keyboard.press('Escape')
+    p.get_by_role('button', name='双侧轮廓', exact=True).focus()
+    p.keyboard.press('Tab')
+    loop = p.get_by_role('button', name='单灯 Loop', exact=True)
+    expect(loop).to_be_focused()
+    p.keyboard.press('Space')
+    expect(loop).to_be_focused()
+    expect(p.locator('.solo')).to_have_count(1)
+    expect(shots).to_have_text('0')
+    loop.click()
+    p.evaluate("""() => {
+        for (const key of [' ', 'Delete', 'Backspace']) {
+            for (const options of [{isComposing: true}, {keyCode: 229}, {repeat: true}, {canceled: true}]) {
+                const event = new KeyboardEvent('keydown', {key, bubbles: true, cancelable: true, ...options})
+                if (options.canceled) event.preventDefault()
+                document.body.dispatchEvent(event)
+            }
+        }
+    }""")
+    expect(shots).to_have_text('0')
+    expect(p.locator('.solo')).to_have_count(1)
+    p.keyboard.press('Space')
+    expect(shots).to_have_text('1')
+    expect(p.locator('.tile.saved')).to_have_count(1)
+    print('keyboard and Loop ok', flush=True)
+
+def check_plan(p, dest, project):
+    scene = project['scene']
+    project.update(name='长项目名' * 12, shots=[])
+    scene['camera'].update(azimuth=90, offset=0)
+    scene['objects'] = [dict(scene['objects'][0], name='遮光板', kind='flag')]
+    scene['lights'] = [
+        dict(scene['lights'][0], name=f'第{i+1}灯' + '长灯名' * 15,
+             azimuth=i * 40 - 150, gobo='百叶窗', grid=True, followFace=True,
+             enabled=i != 0, intensity=0 if i == 1 else 50)
+        for i in range(8)
+    ]
+    scene['people'] = [
+        dict(scene['people'][0], name=f'人物{i+1}' + '甲' * 45, x=i, z=i % 2, turn=-25, lean=12, nod=8)
+        for i in range(4)
+    ]
+    p.locator('input[type=file]').set_input_files({
+        'name':'plan.json', 'mimeType':'application/json', 'buffer':json.dumps(project).encode()
+    })
+    expect(p.locator('.solo')).to_have_count(8)
+    diagram = p.get_by_role('button', name='灯位图', exact=True)
+    diagram.click()
+    paper = p.locator('.paper')
+    expect(paper).to_contain_text('单灯预览 关')
+    expect(paper).to_contain_text('有效灯 6 盏')
+    lights = paper.locator('.lamps tbody tr')
+    expect(lights).to_have_count(8)
+    for i, status in enumerate(['（关）','零功率'] + ['计算阴影'] * 4 + ['不计阴影'] * 2):
+        expect(lights.nth(i)).to_contain_text(status)
+        expect(lights.nth(i)).to_contain_text('百叶窗')
+    people = paper.locator('.actors tbody tr')
+    expect(people).to_have_count(4)
+    assert people.last.locator('td').all_text_contents()[3:] == ['1.77', '0°', '-25°', '8°', '12°']
+    p.emulate_media(media='print')
+    assert paper.evaluate("""e => [e, ...e.querySelectorAll('th, td, p, h2')].every(
+        x => x.scrollWidth <= x.clientWidth + 1)""")
+    pdf = dest/'FullPlan.pdf'
+    p.pdf(path=pdf, prefer_css_page_size=True, print_background=True)
+    p.emulate_media(media='screen')
+    if which('pdfinfo') and which('pdftotext'):
+        info = check_output(['pdfinfo', pdf], text=True)
+        assert re.search(r'^Pages:\s+1$', info, re.M) and '(A4)' in info, info
+        content = ''.join(check_output(['pdftotext', '-layout', pdf, '-'], text=True).split())
+        assert content.count('长') == 12 + 8 * 15 and content.count('甲') == 4 * 45
+        for value in ['第8灯', '百叶窗', '人物4', '1.77', '-25°', '12°', '遮光板', '请在现场测光']:
+            assert value in content, (value, content)
+    p.get_by_title('关闭', exact=True).click()
+    p.locator('.solo').last.click()
+    diagram.click()
+    expect(paper).to_contain_text('单灯预览 开（第 8 灯）')
+    expect(lights.last).to_contain_text('计算阴影')
+    expect(lights.filter(has_text='（关）')).to_have_count(7)
+    p.get_by_title('关闭', exact=True).click()
+    print('full A4 plan and solo ok', flush=True)
 
 root = Path(__file__).resolve().parent.parent
 url = (Path(sys.argv[1]).resolve() if len(sys.argv)>1 else root/'dist/Ringo.html')
@@ -36,9 +142,13 @@ with sync_playwright() as pw, TemporaryDirectory() as td:
     assert p.locator('.photo').evaluate('c=>[c.width,c.height]') == [567,850]
     assert p.locator('.tile img').evaluate_all('imgs => imgs.every(i => i.naturalWidth * 3 === i.naturalHeight * 2 && i.naturalWidth > 0)')
     p.screenshot(path=dest/'Studio.png')
-    assert p.locator('.tile img').count()==8
+    assert p.locator('.tile img').count()==9
+    check_keyboard(p)
     p.locator('input[type=file]').set_input_files(str(url.with_name('Portraits.ringo.json')))
-    expect(p.locator('.tile.saved')).to_have_count(8)
+    expect(p.locator('.tile.saved')).to_have_count(9)
+    title('恢复 单灯 Loop')
+    expect(p.get_by_label('跟随面部参考点')).to_be_checked()
+    expect(p.locator('.solo')).to_have_count(1)
     title('恢复 双色霓虹')
     click('布光预设')
     settle()
@@ -131,6 +241,8 @@ with sync_playwright() as pw, TemporaryDirectory() as td:
     settle()
     p.screenshot(path=dest/'Camera.png')
     print('plan drag, lens, DOF ok',errors,flush=True)
+    expect(p.locator('.local')).to_have_text('本地已保存')
+    check_plan(p, dest, project)
     expect(p.locator('.local')).to_have_text('本地已保存')
     raw = '{"version":99,"name":"原始数据"}'
     p.evaluate("v => localStorage.setItem('ringo.studio.2', v)",raw)

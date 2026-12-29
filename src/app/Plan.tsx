@@ -1,12 +1,15 @@
 import { useRef } from 'react'
-import { aim, world, rad, anchor, frameAtTarget, lens, mods, types, modifierSize, type Scene } from '../domain/project'
+import {
+  aim, world, rad, anchor, frameAtTarget, lens, lightingStates, mods, types, modifierSize,
+  heightMeters, poses, type Scene,
+} from '../domain/project'
 import { studio } from '../state/studio'
 export function Plan({ s, print = false }: { s: Scene; print?: boolean }) {
   const sel = studio((x) => x.sel),
     drag = useRef('')
   const a = anchor(s),
     cam = world(s, s.camera),
-    { left, right } = frameAtTarget(s)
+    { left, right, bearing } = frameAtTarget(s)
   const coords = [
     ...s.lights.map((l) => world(s, l)),
     cam,
@@ -109,7 +112,8 @@ export function Plan({ s, print = false }: { s: Scene; print?: boolean }) {
                 <rect x="-.36" width=".72" y=".2" height=".055" fill={orange} />
               </g>
               <circle r=".33" fill="transparent" />
-              <text y=".1" fill={bg} fontSize=".215" fontWeight="bold" textAnchor="middle">
+              <circle r=".155" fill={col} />
+              <text y=".085" fill={bg} fontSize=".235" fontWeight="bold" textAnchor="middle">
                 {i + 1}
               </text>
             </g>
@@ -127,7 +131,7 @@ export function Plan({ s, print = false }: { s: Scene; print?: boolean }) {
         ))}
       <g
         {...bind('camera')}
-        transform={`translate(${cam[0]} ${cam[2]}) rotate(${-s.camera.azimuth})`}
+        transform={`translate(${cam[0]} ${cam[2]}) rotate(${-bearing})`}
         fill={blue}
       >
         <rect x="-.24" y="-.12" width=".48" height=".3" rx=".05" />
@@ -141,10 +145,12 @@ export function Plan({ s, print = false }: { s: Scene; print?: boolean }) {
     </svg>
   )
 }
-export function Diagram({ s, name }: { s: Scene; name: string }) {
+export function Diagram({ s, name, solo }: { s: Scene; name: string; solo: string }) {
   const c = s.camera,
     { width, height } = lens(c),
-    r = s.room
+    r = s.room,
+    states = lightingStates(s.lights),
+    objects = s.objects.filter((o) => o.visible)
   return (
     <div className="paper">
       <h2>RINGO / {name}</h2>
@@ -163,50 +169,51 @@ export function Diagram({ s, name }: { s: Scene; name: string }) {
           .join(' / ')}{' '}
         m（X / 高 / Z） 目标高度 {c.aim} m 偏移 {c.offset} m
       </p>
-      <table>
+      <p>
+        单灯预览 {solo ? `开（第 ${s.lights.findIndex((l) => l.id === solo) + 1} 灯）` : '关'}
+        {' · '}有效灯 {states.filter((state) => state.active).length} 盏 · 蓝色扇形为目标处水平视野
+      </p>
+      <table className="lamps">
         <thead>
           <tr>
-            {[
-              '灯具',
-              '附件 / 宽×高 m',
-              'X / Z m',
-              '距离 / 高 m',
-              '方位 / 俯仰 / 滚转',
-              '功率 / K / 色片',
-            ].map((n) => (
-              <th key={n}>{n}</th>
-            ))}
+            <th>灯具</th>
+            <th>类型 / 状态<br />计算阴影</th>
+            <th>附件 / 宽×高 m<br />投影图案</th>
+            <th>X / Z m<br />灯距 / 高 m</th>
+            <th>方位 / 俯仰 / 滚转<br />水平偏转 / 瞄准</th>
+            <th>功率 / K<br />色片</th>
           </tr>
         </thead>
         <tbody>
-          {s.lights.map((l, i) => {
+          {states.map(({ light: l, active, shadow }, i) => {
             const [x, , z] = world(s, l)
+            const { tilt, target } = aim(l, s)
             return (
               <tr key={l.id}>
+                <td>{i + 1} {l.name || '未命名'}</td>
                 <td>
-                  {i + 1} {l.name}
-                  {l.enabled ? '' : '（关）'}
-                  <br />
                   {types[l.kind]}
+                  <br />
+                  {!l.enabled ? '（关）' : !active ? '零功率' : '开启'}
+                  <br />
+                  {shadow ? '计算阴影' : '不计阴影'}
                 </td>
                 <td>
-                  {mods[l.modifier]}
-                  {l.grid ? ' + 蜂巢' : ''}
+                  {mods[l.modifier]}{l.grid && ' + 蜂巢'}
                   <br />
-                  {modifierSize(l)
-                    .map((n) => n.toFixed(2))
-                    .join(' × ')}
+                  {modifierSize(l).map((n) => n.toFixed(2)).join(' × ')}
+                  <br />
+                  图案 {l.gobo}
                 </td>
                 <td>
                   {x.toFixed(2)} / {z.toFixed(2)}
-                </td>
-                <td>
+                  <br />
                   {l.distance} / {l.height}
                 </td>
                 <td>
-                  {l.azimuth}° / {aim(l, s).tilt.toFixed(0)}° / {l.roll}°<br />
-                  水平偏转 {l.lock ? 0 : l.pan}°
-                  {l.lock && l.followFace && ' · 跟随面部'}
+                  {l.azimuth}° / {tilt.toFixed(0)}° / {l.roll}°<br />
+                  {l.lock ? 0 : l.pan}° / {l.lock ? (l.followFace ? '跟随面部' : '固定') : '自由'}
+                  {l.lock && <div>目标高 {target.toFixed(2)} m</div>}
                 </td>
                 <td>
                   {l.intensity} / {l.temperature}
@@ -218,12 +225,37 @@ export function Diagram({ s, name }: { s: Scene; name: string }) {
           })}
         </tbody>
       </table>
-      <p>
-        {[...s.people, ...s.objects]
-          .filter((o) => o.visible)
-          .map((o) => o.name + ' ' + o.x + ' / ' + o.z + ' m ' + o.yaw + '°')
-          .join('   ')}
-      </p>
+      <table className="actors">
+        <thead>
+          <tr>
+            <th>人物</th>
+            <th>姿势</th>
+            <th>X / Z m</th>
+            <th>身高 m</th>
+            <th>朝向</th>
+            <th>转头</th>
+            <th>抬低头</th>
+            <th>侧倾</th>
+          </tr>
+        </thead>
+        <tbody>
+          {s.people.filter((o, i) => i === 0 || o.visible).map((o) => (
+            <tr key={o.id}>
+              <td>{o.name || '未命名'}{!o.visible && '（定位中心，已隐藏）'}</td>
+              <td>{poses[o.pose]}</td>
+              <td>{o.x} / {o.z}</td>
+              <td>{heightMeters(o.scale).toFixed(2)}</td>
+              <td>{o.yaw}°</td>
+              <td>{o.turn}°</td>
+              <td>{o.nod}°</td>
+              <td>{o.lean}°</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {objects.length > 0 && (
+        <p>道具 · {objects.map((o) => `${o.name} ${o.x} / ${o.z} m ${o.yaw}°`).join(' · ')}</p>
+      )}
       <small>灯距为相对首位人物的水平距离。0° 在 +Z 方向，正角朝 +X。功率为相对预演值，请在现场测光。</small>
     </div>
   )

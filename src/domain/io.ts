@@ -10,6 +10,7 @@ import {
   prop,
   props,
   ratios,
+  recipes,
   room,
   sensors,
   types,
@@ -82,7 +83,7 @@ function parseScene(raw: unknown, old = false): Scene {
   }
   return {
     people,
-    preset: typeof s.preset === 'number' && Number.isInteger(s.preset) ? clamp(s.preset, -1, 7) : -1,
+    preset: typeof s.preset === 'number' && Number.isInteger(s.preset) && recipes[s.preset] ? s.preset : -1,
     lights: list(s.lights, MAX_LIGHTS).map((v) => {
       if (old)
         check(

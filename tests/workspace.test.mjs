@@ -150,6 +150,31 @@ test('另存前其他页面已占用新位置，不能覆盖已有项目', async
   assert.deepEqual([...records], before)
 })
 
+test('套用单灯 Loop 只换灯组，退出独显，可撤销、重做并刷新恢复', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const records = new Map()
+  const { studio, get, hide } = await openPage(t, records)
+  get().patch('camera', { focal: 50 })
+  get().insert('people', person(2))
+  const before = get().p.scene
+  studio.setState({ solo: before.lights[2].id })
+  get().apply(8)
+  const loop = get().p.scene
+  assert.equal(loop.preset, 8)
+  assert.equal(loop.lights.length, 1)
+  assert.equal(get().sel, loop.lights[0].id)
+  assert.equal(get().solo, '')
+  assert.deepEqual(loop, { ...before, lights: loop.lights, preset: 8 })
+  get().undo()
+  assert.deepEqual(get().p.scene, before)
+  get().undo(true)
+  assert.deepEqual(get().p.scene, loop)
+  hide()
+  const reopened = await openPage(t, records)
+  assert.equal(reopened.get().p.scene.preset, 8)
+  assert.equal(reopened.get().p.scene.lights[0].followFace, true)
+})
+
 test('自动存档迁移主场景和快照的旧比例，编辑前不改写原档', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] })
   const p = project()

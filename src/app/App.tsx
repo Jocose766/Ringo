@@ -97,6 +97,9 @@ function LightIcon({ l }: { l: Light }) {
           : Sun
   return <Icon />
 }
+function ignoreKey(e: KeyboardEvent) {
+  return e.defaultPrevented || e.isComposing || e.keyCode === 229 || e.repeat
+}
 function Library() {
   const {
     p: { scene: s },
@@ -109,7 +112,7 @@ function Library() {
   const [show, menu] = useState(false)
   useEffect(() => {
     function close(e: KeyboardEvent) {
-      if (e.key === 'Escape') menu(false)
+      if (!ignoreKey(e) && e.key === 'Escape') menu(false)
     }
     window.addEventListener('keydown', close)
     return () => window.removeEventListener('keydown', close)
@@ -368,13 +371,16 @@ export function App() {
   }
   useEffect(() => {
     function keyboard(e: KeyboardEvent) {
+      if (ignoreKey(e)) return
       if (e.key === 'Escape') {
         modal('')
         return
       }
-      if (dialog || e.repeat) return
-      if (e.target instanceof HTMLInputElement && ['text', 'number', 'color'].includes(e.target.type)) return
-      if (e.target instanceof HTMLSelectElement && e.key === ' ') return
+      if (dialog) return
+      const target = e.target
+      if (target instanceof HTMLElement && target.isContentEditable) return
+      if (target instanceof HTMLTextAreaElement) return
+      if (target instanceof HTMLInputElement && !['checkbox', 'radio', 'range'].includes(target.type)) return
       const key = e.key.toLowerCase()
       if (e.ctrlKey || e.metaKey) {
         if (key === 's') {
@@ -391,6 +397,8 @@ export function App() {
         }
         return
       }
+      if (target instanceof Element && target.closest('input, select')) return
+      if (key === ' ' && target instanceof Element && target.closest('button, a[href], summary')) return
       if (['1', '2', '3'].includes(key)) setView(views[+key - 1][0])
       if (key === ' ') {
         e.preventDefault()
@@ -591,7 +599,11 @@ export function App() {
                   <button
                     key={r.name}
                     className={'tile ' + (s.preset === i ? 'picked' : '')}
-                    onClick={() => st.apply(i)}
+                    onClick={(e) => {
+                      st.apply(i)
+                      // Pointer selection returns Space to the studio. Keyboard activation keeps focus.
+                      if (e.detail > 0) e.currentTarget.blur()
+                    }}
                   >
                     {covers['../assets/preset' + i + '.jpg'] ? (
                       <img src={covers['../assets/preset' + i + '.jpg']} />
@@ -737,7 +749,7 @@ export function App() {
             {dialog === '灯位图' && (
               <>
                 <div className="scroll sheet">
-                  <Diagram name={p.name} s={effective(s, solo)} />
+                  <Diagram name={p.name} s={effective(s, solo)} solo={solo} />
                 </div>
                 <div className="actions">
                   <button className="primary" onClick={() => window.print()}>
@@ -803,7 +815,7 @@ export function App() {
                 </p>
                 <h3>拍摄与保存</h3>
                 <p>
-                  点击取景器编辑相机。空格拍摄，点击快照恢复现场，拍两张即可对比。拍摄及导出会记录当前单灯状态。灯位图可打印为
+                  点击取景器编辑相机。在工作区按空格拍摄，聚焦控件时空格操作控件。点击快照恢复现场，拍两张即可对比。拍摄及导出会记录当前单灯状态。灯位图可打印为
                   PDF。保存按钮下载包含快照的 JSON，浏览器仅自动保留最近一次项目，请另存重要方案。
                 </p>
                 <h3>操作</h3>
