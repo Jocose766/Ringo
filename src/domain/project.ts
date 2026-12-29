@@ -79,6 +79,16 @@ export function lamp(
   }
 }
 export type Light = ReturnType<typeof lamp>
+// Use the effective (solo-adjusted) list in both the renderer and the printout.
+export function lightingStates(lights: Light[]) {
+  let remaining = 4
+  return lights.map((light) => {
+    const active = light.enabled && light.intensity > 0
+    const shadow = active && remaining > 0
+    if (shadow) remaining--
+    return { light, active, shadow }
+  })
+}
 export const recipes = [
   {
     name: '经典三点',
@@ -125,6 +135,12 @@ export const recipes = [
     build: () => [
       lamp('左轮廓', -125, 56, 'strip', 4200, '#ffa458', 1.86, 1.65),
       lamp('右轮廓', 125, 58, 'strip', 6800, '#70caff', 1.86, 1.65),
+    ],
+  },
+  {
+    name: '单灯 Loop',
+    build: () => [
+      { ...lamp('主光', -38, 48, 'softbox', 4300, '#ffffff', 2.52, 1.72), followFace: true },
     ],
   },
 ]
@@ -243,7 +259,7 @@ export function frameAtTarget(s: Scene) {
     bearing = Math.atan2(-dx, -dz),
     right = Math.cos(bearing) * half,
     back = -Math.sin(bearing) * half
-  return { left: [tx - right, tz - back], right: [tx + right, tz + back] }
+  return { left: [tx - right, tz - back], right: [tx + right, tz + back], bearing: bearing * 180 / Math.PI }
 }
 export function exposure(c: CameraData, constant: boolean) {
   return (((5.6 / c.aperture) ** 2 * c.iso) / 100) * 2 ** (c.ev - c.nd) * (constant ? 125 / c.shutter : 1)

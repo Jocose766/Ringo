@@ -11,7 +11,7 @@
 ## 主要功能
 
 - 独立的三维影棚、相机实时预览和俯视灯位图，支持选中及拖动对象。
-- 8 套灯组预设，8 种控光附件，色片、投影图案、单灯和相对直射量估算。
+- 9 套灯组预设（含单灯 Loop 环形鼻影光），8 种控光附件，色片、投影图案、单灯和相对直射量估算。
 - 可编辑人物、服饰与姿势，影棚尺寸、背景、地面及道具。
 - 传感器、焦距、光圈、快门、ISO、白平衡、ND、曝光补偿、深度图景深与 RGB 直方图。
 - 方案 JSON、自动保存、撤销重做、快照对照、JPG 导出和 A4 灯位图打印。
@@ -33,7 +33,7 @@ GitHub Actions 在每次推送、提交合并请求和每周一检查锁文件�
 
 最后一条命令会先运行 TypeScript 检查，再生成普通网页 dist/index.html 和内联全部资源的 dist/Ringo.html。打包时的体积提示来自 Three.js、模型与图片内联。不要单独移动 dist/index.html。使用单文件版请复制 dist/Ringo.html。
 
-已安装 Python Playwright 和 Chromium 时，可运行 `python tests/offline.py`。测试将单文件 HTML 送入断网浏览器的本地测试地址，并检查有没有额外网络请求。它不覆盖 Mac 的 Finder、Safari、本机文件权限或 Intel GPU 的帧率。
+已安装 Python Playwright 和 Chromium 时，可运行 `python tests/offline.py`。测试将单文件 HTML 送入断网浏览器的本地测试地址，并检查有没有额外网络请求。安装 Poppler 的 `pdfinfo` 和 `pdftotext` 后，还会检查满载灯位图的 A4 页数和文字。它不覆盖 Mac 的 Finder、Safari、本机文件权限或 Intel GPU 的帧率。
 
 ## 代码
 

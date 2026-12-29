@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { parseProject } from '../src/domain/io.ts'
 import {
   lamp, project, exposure, world, lens, aim, prop, recipes, heightMeters, scaleForHeight,
-  ratios, sensors, frameAtTarget, meter, ACTOR_SCALE_LIMITS,
+  ratios, sensors, frameAtTarget, meter, lightingStates, ACTOR_SCALE_LIMITS, MAX_LIGHTS,
 } from '../src/domain/project.ts'
 function close(actual, expected) {
   assert.ok(Math.abs(actual - expected) < 1e-9, `${actual} ≠ ${expected}`)
@@ -51,17 +51,55 @@ test('旧版布光文件迁移', () => {
 test('快照和道具往返，每个灯位拥有独立 ID', () => {
   const p = project()
   p.scene.objects.push(prop('flag'))
-  for (const r of recipes)
+  for (const [preset, r] of recipes.entries())
     p.shots.push({
       label: r.name,
       thumb: 'data:image/jpeg;base64,/9j/',
       star: true,
-      scene: { ...p.scene, lights: r.build() },
+      scene: { ...p.scene, preset, lights: r.build() },
     })
   const parsed = parseProject(JSON.parse(JSON.stringify(p)))
   const withoutIds = (o) => JSON.stringify(o, (k, v) => (k === 'id' ? null : v))
   assert.deepEqual(JSON.parse(withoutIds(parsed)), JSON.parse(withoutIds(p)))
   assert.notEqual(parsed.scene.lights[0].id, p.scene.lights[0].id)
+})
+test('原八套顺序不变，第九套 Loop 为跟随面部的单灯，未知编号不高亮', () => {
+  assert.deepEqual(recipes.map((r) => r.name), [
+    '经典三点', '伦勃朗光', '蝴蝶光', '双色霓虹', '分割光', '金色逆光', '高调柔光', '双侧轮廓', '单灯 Loop',
+  ])
+  assert.equal(MAX_LIGHTS, 8)
+  const p = project()
+  Object.assign(p.scene, { preset: 8, lights: recipes[8].build() })
+  const s = parseProject(p).scene
+  assert.equal(s.preset, 8)
+  assert.equal(s.lights.length, 1)
+  const [l] = s.lights
+  assert.equal(l.modifier, 'softbox')
+  assert.ok(l.azimuth >= -45 && l.azimuth <= -30)
+  assert.ok(l.lock && l.followFace && aim(l, s).tilt < 0)
+  for (const scale of ACTOR_SCALE_LIMITS) {
+    s.people[0].scale = scale
+    close(aim(l, s).target, 1.64 * scale)
+    assert.ok(meter(l, s) > 0)
+  }
+  for (const preset of [9, 500, -2, 0.5, null, '8']) {
+    p.scene.preset = preset
+    p.shots = [{ label: '自定', thumb: 'data:image/jpeg;base64,/9j/', star: false, scene: p.scene }]
+    const parsed = parseProject(p)
+    assert.equal(parsed.scene.preset, -1)
+    assert.equal(parsed.shots[0].scene.preset, -1)
+    assert.equal(parsed.scene.lights[0].azimuth, l.azimuth)
+  }
+})
+test('前四盏有效灯计算阴影，关灯或功率归零时名额顺延', () => {
+  const lights = Array.from({ length: MAX_LIGHTS }, () => lamp())
+  const shadowFlags = () => lightingStates(lights).map((state) => state.shadow)
+  assert.deepEqual(shadowFlags(), [true, true, true, true, false, false, false, false])
+  lights[0].enabled = false
+  lights[2].intensity = 0
+  assert.deepEqual(shadowFlags(), [false, true, false, true, true, true, false, false])
+  assert.deepEqual(lightingStates(lights).map((state) => state.active),
+    [false, true, false, true, true, true, true, true])
 })
 test('拒绝非法项目、非有限值、超限数量和不安全的图片引用', () => {
   for (const mutate of [
@@ -168,6 +206,26 @@ test('灯位图取景范围随画幅、焦距、机位方向、俯仰及横向�
   close(right[0], 3)
   close(left[1], -1 + Math.sqrt(10) * 18 / 100)
   close(right[1], -1 - Math.sqrt(10) * 18 / 100)
+})
+
+test('灯位图在正面、90° 和偏移机位保持视轴垂直于画幅，24 mm 比 105 mm 更宽', () => {
+  const s = project().scene
+  Object.assign(s.people[0], { x: 1, z: -2 })
+  for (const [azimuth, offset] of [[0, 0], [90, 0], [-90, 0], [38, -1], [0, 1]]) {
+    Object.assign(s.camera, { azimuth, offset })
+    const [x, , z] = world(s, s.camera)
+    const dx = 1 + offset - x, dz = -2 - z
+    const widths = [24, 105].map((focal) => {
+      s.camera.focal = focal
+      const { left, right, bearing } = frameAtTarget(s)
+      const w = right[0] - left[0], d = right[1] - left[1]
+      close(dx * w + dz * d, 0)
+      assert.ok(Math.abs(dx * d - dz * w) > 0.01)
+      close(bearing, Math.atan2(-dx, -dz) * 180 / Math.PI)
+      return Math.hypot(w, d)
+    })
+    close(widths[0] / widths[1], 105 / 24)
+  }
 })
 
 test('身高两端的面部跟随光轴与测光一致，关掉跟随后恢复手动高度', () => {
