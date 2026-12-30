@@ -6,6 +6,7 @@ import {
   angle,
   clamp,
   anchor,
+  type PresetId,
   type Scene,
   type Project,
   type Shot,
@@ -60,7 +61,7 @@ type State = {
   move: (id: string, x: number, z: number) => void
   insert: (key: 'lights' | 'objects' | 'people', item: Scene['lights' | 'objects' | 'people'][number]) => void
   remove: (id: string) => void
-  apply: (index: number) => void
+  apply: (id: PresetId) => void
   shots: (shots: Shot[]) => void
 }
 let last = '',
@@ -99,13 +100,13 @@ export const studio = create<State>((set, get) => ({
     } = get()
     const update = <T extends { id: string }>(arr: T[]) =>
       arr.map((o) => (o.id === id ? { ...o, ...values } : o))
-    const delta =
+    const delta: Partial<Scene> =
       id === 'camera'
         ? { camera: { ...s.camera, ...values } }
         : id === 'room'
           ? { room: { ...s.room, ...values } }
           : s.lights.some((o) => o.id === id)
-            ? { lights: update(s.lights), preset: -1 }
+            ? { lights: update(s.lights), preset: '' }
             : s.people.some((o) => o.id === id)
               ? { people: update(s.people) }
               : { objects: update(s.objects) }
@@ -159,7 +160,7 @@ export const studio = create<State>((set, get) => ({
       edit,
     } = get()
     const next = { ...item, id: uid() }
-    edit({ scene: { ...s, [key]: [...s[key], next], preset: key === 'lights' ? -1 : s.preset } })
+    edit({ scene: { ...s, [key]: [...s[key], next], preset: key === 'lights' ? '' : s.preset } })
     set({ sel: next.id, solo: '' })
   },
   remove: (id) => {
@@ -169,23 +170,23 @@ export const studio = create<State>((set, get) => ({
     } = get()
     if (id === anchor(s).id || id === 'camera' || id === 'room') return
     const keep = (o: { id: string }) => o.id !== id
-    const newer = {
+    const newer: Scene = {
       ...s,
       lights: s.lights.filter(keep),
       people: s.people.filter(keep),
       objects: s.objects.filter(keep),
-      preset: s.lights.some((o) => o.id === id) ? -1 : s.preset,
+      preset: s.lights.some((o) => o.id === id) ? '' : s.preset,
     }
     edit({ scene: newer })
     set({ sel: first(newer), solo: '' })
   },
-  apply: (index) => {
+  apply: (id) => {
     const {
         p: { scene: s },
         edit,
       } = get(),
-      lights = recipes[index].build()
-    edit({ scene: { ...s, lights, preset: index } })
+      lights = recipes.find((r) => r.id === id)!.build()
+    edit({ scene: { ...s, lights, preset: id } })
     set({ sel: lights[0].id, solo: '' })
   },
   shots: (shots) => get().edit({ shots }),

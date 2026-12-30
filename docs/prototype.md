@@ -1,7 +1,7 @@
 # Ringo Phase 1 — personal studio prototype
 
 ## Features
-Chinese dark workspace; procedural mannequin with two poses; six editable spotlights; four modifier presets (beam shape/penumbra/attenuation approximation); CCT tint; three starting light layouts; orbit, top and full-frame lens view; JSON save/open with schema checks. Light coordinates in metres; focal length in mm. Intensity is a preview value, not Ws or lux. The Rembrandt/butterfly presets are starting placements, not guarantees of exact facial patterns.
+Chinese dark workspace; procedural mannequin with two poses; six editable spotlights; four modifier presets (beam shape/penumbra/attenuation approximation); CCT tint; three starting light layouts; orbit, top and full-frame lens view; JSON save/open with schema checks. Light coordinates in metres; focal length in mm. Intensity is a preview value, not Ws or lux. The presets are starting placements, not guarantees of exact facial patterns.
 
 ## Intel Mac budget
 One WebGL canvas; on-demand rendering; DPR 1; low-poly procedural geometry; antialiasing off; optional shadows; first two enabled lights cast 512px shadow maps. No path tracing, cloud requests or external assets. Modifier geometry does not physically emit light; softboxes are currently approximate spotlights, not area sources. No calibrated exposure, indirect bounce, detailed face, drag transform, A/B, image export or undo yet. The 3:2 camera view uses a vertical FOV for 24mm sensor height. Actual frame rate and browser/GPU compatibility are unmeasured.

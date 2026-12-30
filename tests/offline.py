@@ -34,15 +34,15 @@ def check_keyboard(p):
     expect(p.locator('.solo')).to_have_count(3)
     expect(shots).to_have_text('0')
     p.keyboard.press('Escape')
-    p.get_by_role('button', name='双侧轮廓', exact=True).focus()
+    p.get_by_role('button', name='经典三点', exact=True).focus()
     p.keyboard.press('Tab')
-    loop = p.get_by_role('button', name='单灯 Loop', exact=True)
-    expect(loop).to_be_focused()
+    side = p.get_by_role('button', name='单灯侧光', exact=True)
+    expect(side).to_be_focused()
     p.keyboard.press('Space')
-    expect(loop).to_be_focused()
+    expect(side).to_be_focused()
     expect(p.locator('.solo')).to_have_count(1)
     expect(shots).to_have_text('0')
-    loop.click()
+    side.click()
     p.evaluate("""() => {
         for (const key of [' ', 'Delete', 'Backspace']) {
             for (const options of [{isComposing: true}, {keyCode: 229}, {repeat: true}, {canceled: true}]) {
@@ -57,7 +57,7 @@ def check_keyboard(p):
     p.keyboard.press('Space')
     expect(shots).to_have_text('1')
     expect(p.locator('.tile.saved')).to_have_count(1)
-    print('keyboard and Loop ok', flush=True)
+    print('keyboard and single-side ok', flush=True)
 
 def check_plan(p, dest, project):
     scene = project['scene']
@@ -140,24 +140,24 @@ with sync_playwright() as pw, TemporaryDirectory() as td:
     expect(p.get_by_label('预览质量')).to_have_count(0)
     p.wait_for_function("() => { const c = document.querySelector('.photo'); return Math.max(c.width, c.height) === 850 }")
     assert p.locator('.photo').evaluate('c=>[c.width,c.height]') == [567,850]
-    assert p.locator('.tile img').evaluate_all('imgs => imgs.every(i => i.naturalWidth * 3 === i.naturalHeight * 2 && i.naturalWidth > 0)')
+    assert p.locator('.tile img').evaluate_all('imgs => imgs.every(i => i.naturalWidth === 320 && i.naturalHeight === 480)')
     p.screenshot(path=dest/'Studio.png')
-    assert p.locator('.tile img').count()==9
+    assert p.locator('.tile img').count()==8
     check_keyboard(p)
     p.locator('input[type=file]').set_input_files(str(url.with_name('Portraits.ringo.json')))
-    expect(p.locator('.tile.saved')).to_have_count(9)
-    title('恢复 单灯 Loop')
+    expect(p.locator('.tile.saved')).to_have_count(8)
+    title('恢复 单灯侧光')
     expect(p.get_by_label('跟随面部参考点')).to_be_checked()
     expect(p.locator('.solo')).to_have_count(1)
-    title('恢复 双色霓虹')
+    title('恢复 色彩杂志')
     click('布光预设')
     settle()
-    p.screenshot(path=dest/'Neon.png')
+    p.screenshot(path=dest/'ColorEditorial.png')
     title('自由视角')
-    p.get_by_title('选中 冰蓝').click()
+    p.get_by_title('选中 青蓝背景光').click()
     p.get_by_label('控光附件',exact=True).select_option('snoot')
-    title('选中 洋红')
-    expect(p.get_by_label('对象名称')).to_have_value('洋红')
+    title('选中 洋红轮廓光')
+    expect(p.get_by_label('对象名称')).to_have_value('洋红轮廓光')
     print('sample recovered',errors,flush=True)
     title('新建项目')
     click('确认新建')
@@ -172,10 +172,10 @@ with sync_playwright() as pw, TemporaryDirectory() as td:
     assert len(photo)>50000
     click('拍摄')
     click('布光预设')
-    click('双色霓虹')
+    click('色彩杂志')
     settle()
     assert shot()!=photo
-    title('独显 冰蓝')
+    title('独显 青蓝背景光')
     settle()
     p.locator('.soloTag').click()
     click('拍摄')
