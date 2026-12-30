@@ -66,7 +66,7 @@ import { parseProject } from '../domain/io'
 import { assets, createEngine, type Engine } from '../scene/render'
 import { Plan, Diagram } from './Plan'
 import { Inspector } from './Inspector'
-const covers = import.meta.glob<string>('../assets/preset*.jpg', {
+const covers = import.meta.glob<string>('../assets/preset-*.jpg', {
   eager: true,
   query: '?inline',
   import: 'default',
@@ -350,7 +350,7 @@ export function App() {
     let thumb = canvas.toDataURL('image/jpeg', 0.87)
     if (thumb.length > 115000) thumb = engine.current.exportPhoto(240).toDataURL('image/jpeg', 0.7)
     const shot: Shot = {
-      scene: solo ? { ...shotScene, preset: -1 } : shotScene,
+      scene: solo ? { ...shotScene, preset: '' } : shotScene,
       thumb,
       label: '快照 ' + String(p.shots.length + 1).padStart(2, '0'),
       star: false,
@@ -595,23 +595,23 @@ export function App() {
             </div>
             <div className="strip" key={tab} ref={strip}>
               {!tab ? (
-                recipes.map((r, i) => (
+                recipes.map((r) => (
                   <button
-                    key={r.name}
-                    className={'tile ' + (s.preset === i ? 'picked' : '')}
+                    key={r.id}
+                    className={'tile ' + (s.preset === r.id ? 'picked' : '')}
                     onClick={(e) => {
-                      st.apply(i)
+                      st.apply(r.id)
                       // Pointer selection returns Space to the studio. Keyboard activation keeps focus.
                       if (e.detail > 0) e.currentTarget.blur()
                     }}
                   >
-                    {covers['../assets/preset' + i + '.jpg'] ? (
-                      <img src={covers['../assets/preset' + i + '.jpg']} />
+                    {covers[`../assets/preset-${r.id}.jpg`] ? (
+                      <img src={covers[`../assets/preset-${r.id}.jpg`]} />
                     ) : (
                       <Sun />
                     )}
                     <span>{r.name}</span>
-                    {s.preset === i && <Check />}
+                    {s.preset === r.id && <Check />}
                   </button>
                 ))
               ) : p.shots.length ? (

@@ -89,61 +89,76 @@ export function lightingStates(lights: Light[]) {
     return { light, active, shadow }
   })
 }
+const classic = {
+  id: 'classic',
+  name: '经典三点',
+  build: () => [
+    lamp('主光', -46, 43, 'octa', 4900, '#fff4e5', 2.28, 1.85),
+    lamp('补光', 55, 11, 'softbox', 7200, '#c2ddff', 1.8, 2.1),
+    lamp('轮廓光', 166, 68, 'strip', 6500, '#a4dbff', 2.03, 1.6),
+  ],
+} as const
 export const recipes = [
+  classic,
   {
-    name: '经典三点',
+    id: 'single-side',
+    name: '单灯侧光',
     build: () => [
-      lamp('主光', -46, 43, 'octa', 4900, '#fff4e5', 2.28, 1.85),
-      lamp('补光', 55, 11, 'softbox', 7200, '#c2ddff', 1.8, 2.1),
-      lamp('轮廓光', 166, 68, 'strip', 6500, '#a4dbff', 2.03, 1.6),
-    ],
-  },
-  { name: '伦勃朗光', build: () => [lamp('主光', -55, 48, 'softbox', 4300, '#ffffff', 2.52, 1.72)] },
-  {
-    name: '蝴蝶光',
-    build: () => [
-      lamp('顶前主光', 0, 66, 'dish', 5200, '#ffffff', 2.85, 1.4),
-      lamp('下方补光', 0, 5, 'softbox', 5700, '#ffffff', 0.64, 1.12),
+      { ...lamp('主光', -46, 48, 'softbox', 4800, '#ffffff', 2.45, 1.7), followFace: true },
     ],
   },
   {
-    name: '双色霓虹',
+    id: 'beauty-clamshell',
+    name: '杂志美妆',
     build: () => [
-      lamp('冰蓝', -65, 53, 'strip', 6500, '#31caff', 1.9, 1.36),
-      lamp('洋红', 74, 56, 'strip', 4900, '#ff236e', 1.86, 1.4),
-      lamp('发光', -145, 26, 'dish', 7000, '#7755ff', 2.4, 1.3),
-    ],
-  },
-  { name: '分割光', build: () => [lamp('侧主光', 90, 42, 'hard', 6100, '#f0ffff', 1.73, 1.6)] },
-  {
-    name: '金色逆光',
-    build: () => [
-      lamp('暖逆光', -130, 80, 'octa', 3000, '#ffb458', 2.32, 1.32),
-      lamp('面光', 34, 12, 'softbox', 4600, '#ffffff', 1.8, 2),
+      lamp('顶前主光', 0, 38, 'dish', 5600, '#ffffff', 2.6, 1.25),
+      lamp('下方补光', 0, 7, 'softbox', 5600, '#ffffff', 0.75, 1.05),
     ],
   },
   {
-    name: '高调柔光',
+    id: 'direct-flash',
+    name: '直闪杂志',
     build: () => [
-      lamp('左柔光', -34, 54, 'umbrella', 5900),
-      lamp('右柔光', 48, 35, 'octa', 5600),
-      { ...lamp('背景光', 168, 115, 'softbox', 5800, '#ffffff', 1.5, 1.5), lock: false, pan: 180, tilt: 0 },
+      { ...lamp('直闪', -7, 90, 'hard', 5600, '#ffffff', 1.72, 2.05), kind: 'speed' as const },
     ],
   },
   {
-    name: '双侧轮廓',
+    id: 'clean-highkey',
+    name: '洁净高调',
     build: () => [
-      lamp('左轮廓', -125, 56, 'strip', 4200, '#ffa458', 1.86, 1.65),
-      lamp('右轮廓', 125, 58, 'strip', 6800, '#70caff', 1.86, 1.65),
+      lamp('左柔光', -30, 39, 'umbrella', 5700),
+      lamp('右柔光', 42, 32, 'octa', 5600),
+      { ...lamp('背景光', 168, 115, 'softbox', 5800, '#ffffff', 1.5, 2.1), lock: false, pan: 180 },
     ],
   },
   {
-    name: '单灯 Loop',
+    id: 'color-editorial',
+    name: '色彩杂志',
     build: () => [
-      { ...lamp('主光', -38, 48, 'softbox', 4300, '#ffffff', 2.52, 1.72), followFace: true },
+      lamp('主光', -38, 44, 'octa', 5600, '#ffffff', 2.3, 1.7),
+      lamp('洋红轮廓光', 128, 16, 'strip', 5600, '#ff2e88', 1.9, 1.6),
+      { ...lamp('青蓝背景光', -168, 90, 'softbox', 5600, '#19c8ff', 1.5, 1.5), lock: false, pan: 180 },
     ],
   },
-]
+  {
+    id: 'back-rim',
+    name: '逆光轮廓',
+    build: () => [
+      lamp('暖逆光', -132, 78, 'octa', 3200, '#ffb458', 2.35, 1.35),
+      lamp('冷轮廓光', 126, 52, 'strip', 6800, '#70caff', 1.9, 1.6),
+      lamp('面光', 28, 10, 'softbox', 4800, '#ffffff', 1.75, 2.1),
+    ],
+  },
+  {
+    id: 'lowkey-split',
+    name: '低调分割',
+    build: () => [
+      { ...lamp('侧主光', 88, 40, 'hard', 5600, '#ffffff', 1.95, 1.55), grid: true },
+      lamp('冷轮廓光', -150, 18, 'strip', 6800, '#70caff', 2, 1.6),
+    ],
+  },
+] as const
+export type PresetId = (typeof recipes)[number]['id']
 // Neutral model from floor to crown, rounded to the nearest centimetre.
 // Keep scale in projects and snapshots so existing scenes render unchanged.
 const STANDING_HEIGHT_M = 1.77
@@ -224,9 +239,9 @@ export const scene = () => ({
   camera: camera(),
   room: room(),
   people: [person()],
-  lights: recipes[0].build(),
+  lights: classic.build(),
   objects: [] as Prop[],
-  preset: 0,
+  preset: classic.id as PresetId | '',
 })
 export type Scene = ReturnType<typeof scene>
 export type Shot = { label: string; thumb: string; star: boolean; scene: Scene }

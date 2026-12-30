@@ -5,6 +5,9 @@ import {
   lamp, project, exposure, world, lens, aim, prop, recipes, heightMeters, scaleForHeight,
   ratios, sensors, frameAtTarget, meter, lightingStates, ACTOR_SCALE_LIMITS, MAX_LIGHTS,
 } from '../src/domain/project.ts'
+function withoutIds(value) {
+  return JSON.parse(JSON.stringify(value, (key, v) => (key === 'id' ? undefined : v)))
+}
 function close(actual, expected) {
   assert.ok(Math.abs(actual - expected) < 1e-9, `${actual} ≠ ${expected}`)
 }
@@ -51,44 +54,68 @@ test('旧版布光文件迁移', () => {
 test('快照和道具往返，每个灯位拥有独立 ID', () => {
   const p = project()
   p.scene.objects.push(prop('flag'))
-  for (const [preset, r] of recipes.entries())
+  for (const r of recipes)
     p.shots.push({
       label: r.name,
       thumb: 'data:image/jpeg;base64,/9j/',
       star: true,
-      scene: { ...p.scene, preset, lights: r.build() },
+      scene: { ...p.scene, preset: r.id, lights: r.build() },
     })
   const parsed = parseProject(JSON.parse(JSON.stringify(p)))
-  const withoutIds = (o) => JSON.stringify(o, (k, v) => (k === 'id' ? null : v))
-  assert.deepEqual(JSON.parse(withoutIds(parsed)), JSON.parse(withoutIds(p)))
+  assert.deepEqual(withoutIds(parsed), withoutIds(p))
   assert.notEqual(parsed.scene.lights[0].id, p.scene.lights[0].id)
 })
-test('原八套顺序不变，第九套 Loop 为跟随面部的单灯，未知编号不高亮', () => {
-  assert.deepEqual(recipes.map((r) => r.name), [
-    '经典三点', '伦勃朗光', '蝴蝶光', '双色霓虹', '分割光', '金色逆光', '高调柔光', '双侧轮廓', '单灯 Loop',
+const presetLights = (id) => recipes.find((r) => r.id === id).build()
+test('默认经典三点，八套预设按顺序提供不同灯位和附件', () => {
+  assert.equal(project().scene.preset, 'classic')
+  assert.deepEqual(recipes.map((r) => [r.id, r.name, r.build().map((l) => [l.modifier, l.azimuth])]), [
+    ['classic', '经典三点', [['octa', -46], ['softbox', 55], ['strip', 166]]],
+    ['single-side', '单灯侧光', [['softbox', -46]]],
+    ['beauty-clamshell', '杂志美妆', [['dish', 0], ['softbox', 0]]],
+    ['direct-flash', '直闪杂志', [['hard', -7]]],
+    ['clean-highkey', '洁净高调', [['umbrella', -30], ['octa', 42], ['softbox', 168]]],
+    ['color-editorial', '色彩杂志', [['octa', -38], ['strip', 128], ['softbox', -168]]],
+    ['back-rim', '逆光轮廓', [['octa', -132], ['strip', 126], ['softbox', 28]]],
+    ['lowkey-split', '低调分割', [['hard', 88], ['strip', -150]]],
   ])
-  assert.equal(MAX_LIGHTS, 8)
-  const p = project()
-  Object.assign(p.scene, { preset: 8, lights: recipes[8].build() })
-  const s = parseProject(p).scene
-  assert.equal(s.preset, 8)
-  assert.equal(s.lights.length, 1)
+  const [top, fill] = presetLights('beauty-clamshell')
+  assert.ok(top.height > 1.64 && fill.height < 1.64 && top.intensity > fill.intensity)
+  assert.equal(presetLights('direct-flash')[0].kind, 'speed')
+  assert.deepEqual(presetLights('color-editorial').map((l) => l.gel), ['#ffffff', '#ff2e88', '#19c8ff'])
+  assert.deepEqual(presetLights('back-rim').map((l) => l.temperature), [3200, 6800, 4800])
+  assert.equal(presetLights('lowkey-split')[0].grid, true)
+})
+test('单灯侧光跟随不同身高人物的面部', () => {
+  const s = project().scene
+  s.lights = presetLights('single-side')
   const [l] = s.lights
-  assert.equal(l.modifier, 'softbox')
-  assert.ok(l.azimuth >= -45 && l.azimuth <= -30)
   assert.ok(l.lock && l.followFace && aim(l, s).tilt < 0)
   for (const scale of ACTOR_SCALE_LIMITS) {
     s.people[0].scale = scale
     close(aim(l, s).target, 1.64 * scale)
     assert.ok(meter(l, s) > 0)
   }
-  for (const preset of [9, 500, -2, 0.5, null, '8']) {
+})
+test('主场景和快照迁移旧预设编号，未知值不高亮，保留实际灯组', () => {
+  const p = project()
+  p.scene.lights = [lamp('自定光', 27, 35, 'snoot')]
+  const shot = project().scene
+  shot.lights = [lamp('快照光', -15, 25, 'panel')]
+  p.shots = [{ label: '自定', thumb: 'data:image/jpeg;base64,/9j/', star: false, scene: shot }]
+  const cases = [
+    [0, 'classic'], [1, 'single-side'], [2, 'beauty-clamshell'], [3, 'color-editorial'],
+    [4, 'lowkey-split'], [5, 'back-rim'], [6, 'clean-highkey'], [7, 'back-rim'], [8, 'single-side'],
+    ['direct-flash', 'direct-flash'], ['', ''],
+    ...[9, 500, -1, -2, 0.5, null, '8', 'missing', {}, true].map((value) => [value, '']),
+  ]
+  for (const [preset, expected] of cases) {
     p.scene.preset = preset
-    p.shots = [{ label: '自定', thumb: 'data:image/jpeg;base64,/9j/', star: false, scene: p.scene }]
+    shot.preset = preset
     const parsed = parseProject(p)
-    assert.equal(parsed.scene.preset, -1)
-    assert.equal(parsed.shots[0].scene.preset, -1)
-    assert.equal(parsed.scene.lights[0].azimuth, l.azimuth)
+    assert.equal(parsed.scene.preset, expected)
+    assert.equal(parsed.shots[0].scene.preset, expected)
+    assert.deepEqual(withoutIds(parsed.scene.lights), withoutIds(p.scene.lights))
+    assert.deepEqual(withoutIds(parsed.shots[0].scene.lights), withoutIds(shot.lights))
   }
 })
 test('前四盏有效灯计算阴影，关灯或功率归零时名额顺延', () => {
@@ -254,12 +281,15 @@ test('身高两端的面部跟随光轴与测光一致，关掉跟随后恢复�
 })
 
 test('未锁定的背景光保持水平偏转和俯仰，不随人物身高改变', () => {
-  const s = project().scene
-  const bg = recipes[6].build()[2]
-  assert.equal(bg.lock, false)
-  const before = aim(bg, s)
-  bg.followFace = true
-  s.people[0].scale = 0.65
-  assert.deepEqual(aim(bg, s), before)
-  assert.equal(meter(bg, s), 0)
+  for (const id of ['clean-highkey', 'color-editorial']) {
+    const s = project().scene
+    const bg = presetLights(id)[2]
+    assert.equal(bg.lock, false)
+    assert.equal(bg.pan, 180)
+    const before = aim(bg, s)
+    bg.followFace = true
+    s.people[0].scale = 0.65
+    assert.deepEqual(aim(bg, s), before)
+    assert.equal(meter(bg, s), 0)
+  }
 })

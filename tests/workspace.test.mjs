@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { aim, meter, person, project, scaleForHeight, world } from '../src/domain/project.ts'
+import { aim, lamp, meter, person, project, prop, scaleForHeight, world } from '../src/domain/project.ts'
 
 const key = 'ringo.studio.2'
 let instance = 0
@@ -150,29 +150,50 @@ test('另存前其他页面已占用新位置，不能覆盖已有项目', async
   assert.deepEqual([...records], before)
 })
 
-test('套用单灯 Loop 只换灯组，退出独显，可撤销、重做并刷新恢复', async (t) => {
+test('套用直闪杂志只换灯组，退出独显，可撤销、重做并刷新恢复', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] })
   const records = new Map()
   const { studio, get, hide } = await openPage(t, records)
   get().patch('camera', { focal: 50 })
+  get().patch('room', { length: 5 })
   get().insert('people', person(2))
+  get().insert('objects', prop('wall'))
   const before = get().p.scene
+  assert.equal(before.preset, 'classic')
   studio.setState({ solo: before.lights[2].id })
-  get().apply(8)
-  const loop = get().p.scene
-  assert.equal(loop.preset, 8)
-  assert.equal(loop.lights.length, 1)
-  assert.equal(get().sel, loop.lights[0].id)
+  get().apply('direct-flash')
+  const flash = get().p.scene
+  assert.equal(flash.lights.length, 1)
+  assert.equal(flash.lights[0].kind, 'speed')
+  assert.equal(get().sel, flash.lights[0].id)
   assert.equal(get().solo, '')
-  assert.deepEqual(loop, { ...before, lights: loop.lights, preset: 8 })
+  assert.deepEqual(flash, { ...before, lights: flash.lights, preset: 'direct-flash' })
   get().undo()
   assert.deepEqual(get().p.scene, before)
   get().undo(true)
-  assert.deepEqual(get().p.scene, loop)
+  assert.deepEqual(get().p.scene, flash)
   hide()
   const reopened = await openPage(t, records)
-  assert.equal(reopened.get().p.scene.preset, 8)
-  assert.equal(reopened.get().p.scene.lights[0].followFace, true)
+  assert.equal(reopened.get().p.scene.preset, 'direct-flash')
+  assert.equal(reopened.get().p.scene.lights[0].kind, 'speed')
+})
+
+test('修改、增加或移除灯具清空预设，撤销后恢复单灯侧光', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const { get } = await openPage(t)
+  get().apply('single-side')
+  const light = get().p.scene.lights[0]
+  assert.equal(light.followFace, true)
+  for (const edit of [
+    () => get().patch(light.id, { intensity: 5 }),
+    () => get().insert('lights', lamp()),
+    () => get().remove(light.id),
+  ]) {
+    edit()
+    assert.equal(get().p.scene.preset, '')
+    get().undo()
+    assert.equal(get().p.scene.preset, 'single-side')
+  }
 })
 
 test('自动存档迁移主场景和快照的旧比例，编辑前不改写原档', async (t) => {

@@ -17,6 +17,7 @@ import {
   uid,
   MAX_LIGHTS,
   MAX_SHOTS,
+  type PresetId,
   type Scene,
   type Project,
 } from './project.ts'
@@ -57,6 +58,14 @@ function read<T extends Row>(defaults: T, v: unknown, rules: Rules, legacy = fal
   return out as T
 }
 const pos: Rules = { x: [-6, 6], z: [-6, 6], yaw: [-180, 180] }
+const legacyPresets: PresetId[] = [
+  'classic', 'single-side', 'beauty-clamshell', 'color-editorial', 'lowkey-split',
+  'back-rim', 'clean-highkey', 'back-rim', 'single-side',
+]
+function parsePreset(value: unknown): Scene['preset'] {
+  if (typeof value === 'number') return legacyPresets[value] ?? ''
+  return recipes.find((r) => r.id === value)?.id ?? ''
+}
 function parseScene(raw: unknown, old = false): Scene {
   const s = row(raw),
     cam = row(s.camera)
@@ -83,7 +92,7 @@ function parseScene(raw: unknown, old = false): Scene {
   }
   return {
     people,
-    preset: typeof s.preset === 'number' && Number.isInteger(s.preset) && recipes[s.preset] ? s.preset : -1,
+    preset: parsePreset(s.preset),
     lights: list(s.lights, MAX_LIGHTS).map((v) => {
       if (old)
         check(
